@@ -102,13 +102,6 @@ body.is-transparent .bars-stage {
   padding: 0 28px;
 }
 
-.ornaments-asset-img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: top center;
-}
-
 .lantern-svg {
   width: 68px;
   height: 156px;
@@ -417,7 +410,6 @@ body.is-transparent .bars-stage {
   background-size: 100% 100%;
   background-repeat: no-repeat;
   background-position: center;
-  mix-blend-mode: lighten;
   pointer-events: none;
   z-index: 1;
 }
@@ -943,9 +935,12 @@ body.is-transparent .bars-stage {
 
 .champion-frame-box.has-asset {
   background-color: transparent;
-  background-size: contain;
+  background-size: 100% 100%;
   background-repeat: no-repeat;
   background-position: center;
+  border: none;
+  box-shadow: none;
+  padding: 88px 72px 72px;
 }
 
 .champion-flag {

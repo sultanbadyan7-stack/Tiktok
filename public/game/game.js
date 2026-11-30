@@ -75,16 +75,6 @@ function applyStaticImageAssets() {
     bgImageLayer.style.backgroundImage = 'url("/assets/bg-main.png")';
     bgImageLayer.classList.add('has-asset');
   }
-  if (availableAssets.images?.ornaments) {
-    const ornamentsEl = document.getElementById('ornaments-layer');
-    if (ornamentsEl) {
-      const img = document.createElement('img');
-      img.className = 'ornaments-asset-img';
-      img.src = '/assets/ornaments.png';
-      img.alt = '';
-      ornamentsEl.replaceChildren(img);
-    }
-  }
 }
 
 function playSound(soundKey) {
