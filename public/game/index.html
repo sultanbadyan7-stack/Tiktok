@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>بطولة القبائل</title>
+    <link rel="stylesheet" href="/game/theme.css" />
+    <link rel="stylesheet" href="/game/game.css" />
+  </head>
+  <body>
+    <div class="viewport-shell">
+      <main id="stage-canvas" class="stage-canvas">
+        <div id="bg-image-layer" class="bg-image-layer"></div>
+        <div class="bg-pattern"></div>
+
+        <!-- Hanging Arabic lanterns placeholder (replaced by ornaments.png when present) -->
+        <div id="ornaments-layer" class="ornaments-layer" aria-hidden="true">
+          <svg class="lantern-svg right" viewBox="0 0 68 156">
+            <line x1="34" y1="0" x2="34" y2="42" stroke="#f0c954" stroke-width="2.5" />
+            <polygon points="34,42 52,58 16,58" fill="#d4af37" />
+            <rect x="18" y="58" width="32" height="58" rx="6" fill="rgba(255,215,100,0.22)" stroke="#f0c954" stroke-width="2.5" />
+            <ellipse cx="34" cy="87" rx="8" ry="15" fill="#ffe27a" />
+            <polygon points="18,116 50,116 34,136" fill="#d4af37" />
+            <circle cx="34" cy="144" r="4" fill="#ffe27a" />
+          </svg>
+          <svg class="lantern-svg left" viewBox="0 0 68 156">
+            <line x1="34" y1="0" x2="34" y2="42" stroke="#f0c954" stroke-width="2.5" />
+            <polygon points="34,42 52,58 16,58" fill="#d4af37" />
+            <rect x="18" y="58" width="32" height="58" rx="6" fill="rgba(255,215,100,0.22)" stroke="#f0c954" stroke-width="2.5" />
+            <ellipse cx="34" cy="87" rx="8" ry="15" fill="#ffe27a" />
+            <polygon points="18,116 50,116 34,136" fill="#d4af37" />
+            <circle cx="34" cy="144" r="4" fill="#ffe27a" />
+          </svg>
+        </div>
+
+        <!-- Code-drawn gift particle effects canvas -->
+        <canvas id="fx-canvas" class="fx-canvas" width="1080" height="1920"></canvas>
+
+        <!-- Top Bar -->
+        <header class="top-bar">
+          <div class="top-bar-main">
+            <div class="round-title-wrap">
+              <div id="round-name" class="round-name">بطولة القبائل</div>
+              <div class="meta-row">
+                <span><span id="label-leader">المتصدر</span>: <span id="leader-name" class="leader-inline">—</span></span>
+                <span class="meta-sep">•</span>
+                <span><span id="label-remaining">القبائل المتبقية</span>: <span id="remaining-count">20</span></span>
+              </div>
+            </div>
+            <div id="round-timer" class="timer-box">05:00</div>
+          </div>
+          <div id="x2-banner" class="x2-banner"></div>
+        </header>
+
+        <!-- Race Track Lanes -->
+        <section class="race-stage">
+          <div id="finish-line" class="finish-line"></div>
+          <div id="lanes-container" class="lanes-container"></div>
+        </section>
+
+        <!-- Outside-round viewer hint -->
+        <div id="hint-toast" class="hint-toast"></div>
+
+        <!-- Paused indicator -->
+        <div id="paused-badge" class="paused-badge"></div>
+
+        <!-- Phase Overlays (Idle / Draw / Results / Final Suspense / Champion) -->
+        <section id="phase-overlay" class="phase-overlay"></section>
+
+        <!-- Bottom Bar -->
+        <footer class="bottom-bar">
+          <div id="cta-bottom" class="cta-banner"></div>
+          <div id="supporters-header" class="supporters-header"></div>
+          <div id="supporters-feed" class="supporters-feed"></div>
+        </footer>
+      </main>
+    </div>
+
+    <script type="module" src="/game/game.js"></script>
+  </body>
+</html>

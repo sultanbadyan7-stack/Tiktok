@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>لوحة تحكم المضيف — بطولة القبائل</title>
+    <link rel="stylesheet" href="/control/control.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div id="page-title" class="topbar-title"></div>
+        <div class="topbar-actions">
+          <div id="conn-status" class="conn-status disconnected">
+            <span class="conn-dot"></span>
+            <span id="conn-status-text"></span>
+          </div>
+          <a href="/game" target="_blank" rel="noopener" id="btn-open-game" class="btn"></a>
+        </div>
+      </header>
+
+      <div id="disconnect-alert" class="alert-banner"></div>
+
+      <div id="resume-banner" class="resume-banner">
+        <div>
+          <div id="resume-title" style="font-weight: 700; color: var(--gold-bright);"></div>
+          <div id="resume-text" style="font-size: 14px;"></div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-resume-saved" class="btn btn-primary" type="button"></button>
+          <button id="btn-reset-saved" class="btn btn-danger" type="button"></button>
+        </div>
+      </div>
+
+      <div id="feedback-bar" class="feedback-bar"></div>
+
+      <main class="grid-main">
+        <!-- Primary Controls & Round Status -->
+        <section class="col-7">
+          <div class="card">
+            <div id="title-round" class="card-title"></div>
+            <div class="status-grid">
+              <div class="stat-item">
+                <div class="stat-label">المرحلة / الجولة</div>
+                <div id="stat-round" class="stat-value">—</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-label">المؤقت</div>
+                <div id="stat-timer" class="stat-value">00:00</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-label">القبائل المتبقية</div>
+                <div id="stat-remaining" class="stat-value">20</div>
+              </div>
+            </div>
+
+            <div class="btn-row">
+              <button id="btn-start" class="btn btn-primary" type="button"></button>
+              <button id="btn-pause" class="btn btn-warn" type="button"></button>
+              <button id="btn-resume" class="btn btn-primary" type="button"></button>
+              <button id="btn-replay" class="btn" type="button"></button>
+              <button id="btn-skip" class="btn btn-warn" type="button"></button>
+              <button id="btn-reset" class="btn btn-danger" type="button"></button>
+            </div>
+
+            <table class="standings-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>الرقم</th>
+                  <th>القبيلة</th>
+                  <th>النقاط</th>
+                </tr>
+              </thead>
+              <tbody id="standings-body"></tbody>
+            </table>
+          </div>
+
+          <!-- Manual Points Correction -->
+          <div class="card">
+            <div id="title-manual" class="card-title"></div>
+            <form id="form-manual-points" class="form-grid">
+              <div class="form-field">
+                <label for="manual-tribe" id="lbl-manual-tribe"></label>
+                <select id="manual-tribe" required></select>
+              </div>
+              <div class="form-field">
+                <label for="manual-delta" id="lbl-manual-delta"></label>
+                <input id="manual-delta" type="number" step="1" placeholder="مثال: 50 أو -20" required />
+              </div>
+              <div class="form-field full">
+                <label for="manual-reason" id="lbl-manual-reason"></label>
+                <input id="manual-reason" type="text" required />
+              </div>
+              <div class="form-field full">
+                <button id="btn-apply-manual" class="btn btn-warn" type="submit"></button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- Test Mode & Event Log -->
+        <section class="col-5">
+          <div class="card">
+            <div id="title-test" class="card-title"></div>
+
+            <div class="btn-row">
+              <button id="btn-quick-fill" class="btn btn-sm" type="button"></button>
+            </div>
+
+            <!-- Fake Comment Form -->
+            <form id="form-fake-comment" class="form-grid">
+              <div class="form-field full" style="font-weight: 700; color: var(--gold);" id="title-fake-comment"></div>
+              <div class="form-field">
+                <label for="c-viewer-id" id="lbl-c-vid"></label>
+                <input id="c-viewer-id" type="text" value="test_v1" required />
+              </div>
+              <div class="form-field">
+                <label for="c-viewer-name" id="lbl-c-vname"></label>
+                <input id="c-viewer-name" type="text" value="محمد" required />
+              </div>
+              <div class="form-field">
+                <label for="c-quick-tribe" id="lbl-c-quick"></label>
+                <select id="c-quick-tribe"></select>
+              </div>
+              <div class="form-field">
+                <label for="c-text" id="lbl-c-text"></label>
+                <input id="c-text" type="text" value="عتيبة" required />
+              </div>
+              <div class="form-field full">
+                <button id="btn-send-comment" class="btn" type="submit"></button>
+              </div>
+            </form>
+
+            <!-- Fake Gift Form -->
+            <form id="form-fake-gift" class="form-grid" style="border-top: 1px solid var(--border); padding-top: 12px;">
+              <div class="form-field full" style="font-weight: 700; color: var(--gold);" id="title-fake-gift"></div>
+              <div class="form-field">
+                <label for="g-viewer-id" id="lbl-g-vid"></label>
+                <input id="g-viewer-id" type="text" value="test_v1" required />
+              </div>
+              <div class="form-field">
+                <label for="g-viewer-name" id="lbl-g-vname"></label>
+                <input id="g-viewer-name" type="text" value="محمد" required />
+              </div>
+              <div class="form-field">
+                <label for="g-name" id="lbl-g-name"></label>
+                <input id="g-name" type="text" value="وردة" required />
+              </div>
+              <div class="form-field">
+                <label for="g-coins" id="lbl-g-coins"></label>
+                <input id="g-coins" type="number" min="1" step="1" value="1" required />
+              </div>
+              <div class="form-field">
+                <label for="g-repeat" id="lbl-g-repeat"></label>
+                <input id="g-repeat" type="number" min="1" max="100" step="1" value="1" required />
+              </div>
+              <div class="form-field" style="justify-content: flex-end;">
+                <label class="checkbox-row">
+                  <input id="g-streak" type="checkbox" />
+                  <span id="lbl-g-streak"></span>
+                </label>
+              </div>
+              <div class="form-field full btn-row">
+                <button type="button" class="btn btn-sm" id="preset-rose"></button>
+                <button type="button" class="btn btn-sm" id="preset-falcon"></button>
+                <button type="button" class="btn btn-sm" id="preset-crown"></button>
+              </div>
+              <div class="form-field full">
+                <button id="btn-send-gift" class="btn btn-primary" type="submit"></button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Live Event Log -->
+          <div class="card">
+            <div id="title-log" class="card-title"></div>
+            <div id="log-filters" class="log-filters"></div>
+            <div id="event-log-list" class="event-log-list"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="/control/control.js"></script>
+  </body>
+</html>

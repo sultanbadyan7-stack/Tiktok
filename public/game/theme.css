@@ -1,0 +1,51 @@
+/* Centralized theme variables (colors and fonts) for easy tuning in Stage 6. */
+
+:root {
+  /* Fonts: offline-safe Arabic-capable stack; local @font-face can be added from /assets/fonts/ */
+  --font-display: "Tahoma", "Segoe UI", "Geeza Pro", "Arial", sans-serif;
+  --font-body: "Tahoma", "Segoe UI", "Geeza Pro", "Arial", sans-serif;
+  --font-mono: "Courier New", monospace;
+
+  /* Heritage Deep Red & Gold Palette */
+  --bg-deep: #1e0509;
+  --bg-mid: #420b13;
+  --bg-accent: #68121f;
+  --surface-card: rgba(34, 7, 12, 0.84);
+  --surface-lane: rgba(58, 12, 20, 0.78);
+  --surface-lane-leader: rgba(94, 24, 20, 0.9);
+  --border-gold: rgba(212, 175, 55, 0.45);
+  --border-gold-strong: #f0c954;
+
+  --gold-primary: #e2b842;
+  --gold-bright: #ffe27a;
+  --gold-dim: #b48a28;
+  --crimson-flag: #c61a24;
+  --crimson-flag-dark: #8e0f17;
+
+  --text-primary: #fff8ea;
+  --text-secondary: #e8d2a6;
+  --text-muted: #c2a57a;
+
+  --qualify-green: #22c55e;
+  --eliminate-red: #ef4444;
+  --x2-bg: linear-gradient(90deg, #b91c1c, #d97706, #b91c1c);
+  --text-shadow-strong: 0 2px 8px rgba(0, 0, 0, 0.85);
+  --transparent-card-bg: rgba(24, 5, 8, 0.88);
+
+  --canvas-width: 1080px;
+  --canvas-height: 1920px;
+}
+
+/* Luxurious Golden Theme applied automatically during the Final & Champion celebration */
+.theme-final {
+  --bg-deep: #241804;
+  --bg-mid: #4d3509;
+  --bg-accent: #7a5510;
+  --surface-card: rgba(38, 26, 5, 0.9);
+  --surface-lane: rgba(66, 46, 10, 0.84);
+  --surface-lane-leader: rgba(108, 74, 14, 0.95);
+  --border-gold: rgba(255, 224, 115, 0.65);
+  --border-gold-strong: #ffe98a;
+  --gold-primary: #ffd55a;
+  --gold-bright: #fff1ad;
+}
