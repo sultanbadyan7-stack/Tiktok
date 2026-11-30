@@ -145,15 +145,22 @@ function renderControlMeta(meta) {
 
   if (cs.status === 'connected') {
     connStatusTextEl.textContent = `${C.connected}${cs.broadcasterUsername ? ` (@${cs.broadcasterUsername})` : ''}`;
+    disconnectAlertEl.textContent = C.disconnectedAlert;
     disconnectAlertEl.classList.remove('visible');
   } else if (cs.status === 'connecting') {
     connStatusTextEl.textContent = C.connecting;
     disconnectAlertEl.classList.remove('visible');
   } else if (cs.status === 'retrying') {
     connStatusTextEl.textContent = C.retrying;
+    disconnectAlertEl.textContent = cs.lastError
+      ? `${C.disconnectedAlert} (${cs.lastError})`
+      : C.disconnectedAlert;
     disconnectAlertEl.classList.add('visible');
   } else {
     connStatusTextEl.textContent = cs.broadcasterUsername ? C.disconnected : C.notConfigured;
+    disconnectAlertEl.textContent = cs.lastError
+      ? `${cs.alert || C.disconnectedAlert} (${cs.lastError})`
+      : (cs.alert || C.disconnectedAlert);
     disconnectAlertEl.classList.toggle('visible', Boolean(cs.alert));
   }
 }

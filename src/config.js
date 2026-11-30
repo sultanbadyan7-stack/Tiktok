@@ -84,7 +84,7 @@ export function loadConfig(configPath = path.join(PROJECT_ROOT, 'config.json')) 
   }
 
   // Optional signing API key is read from environment only (never logged or saved to config).
-  const signApiKey = process.env.TIKTOK_SIGN_API_KEY?.trim() || undefined;
+  const signApiKey = (process.env.TIKTOK_SIGN_API_KEY || process.env.SIGN_API_KEY)?.trim() || undefined;
 
   return {
     ...merged,

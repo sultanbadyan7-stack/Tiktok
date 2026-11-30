@@ -22,6 +22,27 @@ function extractProfilePictureUrl(user = {}) {
   );
 }
 
+function formatTikTokError(err) {
+  if (!err) return 'Unknown error';
+  if (typeof err === 'string') return err;
+  const parts = [];
+  if (err.name && err.name !== 'Error') parts.push(err.name);
+  if (err.message) parts.push(err.message);
+  if (err.info && err.info !== err.message) parts.push(err.info);
+  if (err.exception?.message && err.exception.message !== err.message) {
+    parts.push(err.exception.message);
+  }
+  if (Array.isArray(err.errors) && err.errors.length > 0) {
+    const inner = err.errors
+      .map((e) => e?.message || e?.info || String(e || ''))
+      .filter(Boolean)
+      .slice(0, 2)
+      .join(' | ');
+    if (inner) parts.push(inner);
+  }
+  return parts.join(': ') || 'Connection failed';
+}
+
 /**
  * Isolates all tiktok-live-connector interactions behind a single adapter.
  * Emits:
@@ -49,6 +70,7 @@ export class TikTokAdapter extends EventEmitter {
     this._stopped = true;
     this._connection = null;
     this._wasConnectedOrConnecting = false;
+    this._disableExtendedGiftsFallback = false;
   }
 
   start() {
@@ -109,8 +131,9 @@ export class TikTokAdapter extends EventEmitter {
       broadcasterUsername: this.broadcasterUsername,
     });
 
+    const useExtendedGifts = this.enableExtendedGiftInfo && !this._disableExtendedGiftsFallback;
     const options = {
-      enableExtendedGiftInfo: this.enableExtendedGiftInfo,
+      enableExtendedGiftInfo: useExtendedGifts,
       processInitialData: false,
       ...(this.config?.signApiKey ? { signApiKey: this.config.signApiKey } : {}),
     };
@@ -119,8 +142,9 @@ export class TikTokAdapter extends EventEmitter {
     try {
       conn = this.createConnection(this.broadcasterUsername, options);
     } catch (err) {
-      console.error('[TikTokAdapter] Failed to create connection:', err.message);
-      this._scheduleReconnect(err.message);
+      const msg = formatTikTokError(err);
+      console.error('[TikTokAdapter] Failed to create connection:', msg);
+      this._scheduleReconnect(msg);
       return;
     }
 
@@ -145,7 +169,7 @@ export class TikTokAdapter extends EventEmitter {
 
     conn.on(ControlEvent.ERROR, (err) => {
       if (this._stopped || this._connection !== conn) return;
-      const msg = err?.exception?.message || err?.info || err?.message || 'TikTok connection error';
+      const msg = formatTikTokError(err);
       console.error('[TikTokAdapter] Stream error:', msg);
     });
 
@@ -232,8 +256,12 @@ export class TikTokAdapter extends EventEmitter {
       await conn.connect();
     } catch (err) {
       if (this._stopped || this._connection !== conn) return;
-      console.warn(`[TikTokAdapter] Connect failed (${err?.message || err}); scheduling retry...`);
-      this._scheduleReconnect(err?.message || 'Connect failed');
+      const msg = formatTikTokError(err);
+      if (useExtendedGifts && /gift/i.test(msg)) {
+        this._disableExtendedGiftsFallback = true;
+      }
+      console.warn(`[TikTokAdapter] Connect failed (${msg}); scheduling retry...`);
+      this._scheduleReconnect(msg);
     }
   }
 
