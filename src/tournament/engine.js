@@ -12,7 +12,10 @@ import {
   distributeIntoGroups,
   formatRoundDisplayName,
   generateStagesSpec,
+  getFormatSignature,
 } from './stages.js';
+
+export const STATE_SCHEMA_VERSION = 2;
 
 const MAX_RECENT_SUPPORTERS = 15;
 const MAX_EVENT_LOG = 100;
@@ -841,7 +844,8 @@ export class TournamentEngine extends EventEmitter {
 
   serialize() {
     return {
-      version: 1,
+      version: STATE_SCHEMA_VERSION,
+      formatSignature: getFormatSignature(this.tribes.length),
       savedAt: Date.now(),
       tribeCount: this.tribes.length,
       phase: this.phase,
@@ -867,9 +871,72 @@ export class TournamentEngine extends EventEmitter {
     };
   }
 
+  static isSavedStateCompatible(saved, tribeCount) {
+    if (!saved || typeof saved !== 'object') {
+      return { compatible: false, reason: 'missing_saved_state' };
+    }
+    if (saved.version !== STATE_SCHEMA_VERSION) {
+      return { compatible: false, reason: 'legacy_state_version' };
+    }
+    if (saved.tribeCount !== tribeCount) {
+      return { compatible: false, reason: 'tribe_count_mismatch' };
+    }
+
+    let expectedSignature;
+    let stages;
+    try {
+      expectedSignature = getFormatSignature(tribeCount);
+      stages = generateStagesSpec(tribeCount);
+    } catch {
+      return { compatible: false, reason: 'unsupported_tribe_count' };
+    }
+
+    if (saved.formatSignature !== expectedSignature) {
+      return { compatible: false, reason: 'format_signature_mismatch' };
+    }
+
+    const phase = saved.phase || 'idle';
+    if (phase === 'idle') {
+      return { compatible: true };
+    }
+
+    const validPhases = new Set(['draw', 'final_suspense', 'active', 'results', 'champion']);
+    if (!validPhases.has(phase)) {
+      return { compatible: false, reason: 'unknown_phase' };
+    }
+
+    const sIdx = saved.stageIndex;
+    if (!Number.isInteger(sIdx) || sIdx < 0 || sIdx >= stages.length) {
+      return { compatible: false, reason: 'invalid_stage_index' };
+    }
+
+    const stageSpec = stages[sIdx];
+    const groups = saved.stageGroups;
+    if (!Array.isArray(groups) || groups.length !== stageSpec.groupCount) {
+      return { compatible: false, reason: 'group_count_mismatch' };
+    }
+    for (const grp of groups) {
+      if (!Array.isArray(grp) || grp.length !== stageSpec.groupSize) {
+        return { compatible: false, reason: 'group_size_mismatch' };
+      }
+    }
+
+    const gIdx = saved.groupIndex;
+    if (!Number.isInteger(gIdx) || gIdx < 0 || gIdx >= stageSpec.groupCount) {
+      return { compatible: false, reason: 'invalid_group_index' };
+    }
+
+    if (Array.isArray(saved.activeTribeIds) && saved.activeTribeIds.length > stageSpec.groupSize) {
+      return { compatible: false, reason: 'active_tribes_overflow' };
+    }
+
+    return { compatible: true };
+  }
+
   static fromSavedState(saved, { tribes, matcher, config, rng = Math.random }) {
     const engine = new TournamentEngine({ tribes, matcher, config, rng });
-    if (!saved || saved.tribeCount !== tribes.length) {
+    const check = TournamentEngine.isSavedStateCompatible(saved, tribes.length);
+    if (!check.compatible) {
       return engine;
     }
 

@@ -10,35 +10,26 @@ export const TOURNAMENT_FORMATS = {
       stageIndex: 0,
       key: 'groupStage',
       nameAr: STRINGS_AR.stages.groupStage,
-      groupCount: 2,
-      groupSize: 10,
-      advancePerGroup: 5,
-      isFinal: false,
-    },
-    {
-      stageIndex: 1,
-      key: 'quarterFinal',
-      nameAr: STRINGS_AR.stages.quarterFinal,
-      groupCount: 1,
-      groupSize: 10,
-      advancePerGroup: 5,
-      isFinal: false,
-    },
-    {
-      stageIndex: 2,
-      key: 'semiFinal',
-      nameAr: STRINGS_AR.stages.semiFinal,
-      groupCount: 1,
+      groupCount: 4,
       groupSize: 5,
       advancePerGroup: 2,
       isFinal: false,
     },
     {
-      stageIndex: 3,
+      stageIndex: 1,
+      key: 'semiFinal',
+      nameAr: STRINGS_AR.stages.semiFinal,
+      groupCount: 2,
+      groupSize: 4,
+      advancePerGroup: 2,
+      isFinal: false,
+    },
+    {
+      stageIndex: 2,
       key: 'final',
       nameAr: STRINGS_AR.stages.final,
       groupCount: 1,
-      groupSize: 2,
+      groupSize: 4,
       advancePerGroup: 1,
       isFinal: true,
     },
@@ -48,44 +39,35 @@ export const TOURNAMENT_FORMATS = {
       stageIndex: 0,
       key: 'groupStage',
       nameAr: STRINGS_AR.stages.groupStage,
-      groupCount: 4,
-      groupSize: 10,
-      advancePerGroup: 5,
+      groupCount: 8,
+      groupSize: 5,
+      advancePerGroup: 2,
       isFinal: false,
     },
     {
       stageIndex: 1,
       key: 'roundOf16',
       nameAr: STRINGS_AR.stages.roundOf16,
-      groupCount: 2,
-      groupSize: 10,
-      advancePerGroup: 5,
-      isFinal: false,
-    },
-    {
-      stageIndex: 2,
-      key: 'quarterFinal',
-      nameAr: STRINGS_AR.stages.quarterFinal,
-      groupCount: 1,
-      groupSize: 10,
-      advancePerGroup: 5,
-      isFinal: false,
-    },
-    {
-      stageIndex: 3,
-      key: 'semiFinal',
-      nameAr: STRINGS_AR.stages.semiFinal,
-      groupCount: 1,
-      groupSize: 5,
+      groupCount: 4,
+      groupSize: 4,
       advancePerGroup: 2,
       isFinal: false,
     },
     {
-      stageIndex: 4,
+      stageIndex: 2,
+      key: 'semiFinal',
+      nameAr: STRINGS_AR.stages.semiFinal,
+      groupCount: 2,
+      groupSize: 4,
+      advancePerGroup: 2,
+      isFinal: false,
+    },
+    {
+      stageIndex: 3,
       key: 'final',
       nameAr: STRINGS_AR.stages.final,
       groupCount: 1,
-      groupSize: 2,
+      groupSize: 4,
       advancePerGroup: 1,
       isFinal: true,
     },
@@ -100,7 +82,14 @@ export function generateStagesSpec(tribeCount) {
   return template.map((stage) => ({ ...stage }));
 }
 
-const ARABIC_GROUP_LETTERS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
+export function getFormatSignature(tribeCount) {
+  const stages = generateStagesSpec(tribeCount);
+  return `${tribeCount}:${stages
+    .map((s) => `${s.groupCount}x${s.groupSize}>${s.advancePerGroup}`)
+    .join('|')}`;
+}
+
+const ARABIC_GROUP_LETTERS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح'];
 
 export function formatRoundDisplayName(stageSpec, groupIndex, isTieBreaker = false) {
   if (isTieBreaker) {

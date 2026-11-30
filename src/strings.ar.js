@@ -56,6 +56,8 @@ export const STRINGS_AR = {
     disconnectedAlert: 'تنبيه: انقطع الاتصال بتيك توك وتم إيقاف المؤقت مؤقتاً حتى عودة الاتصال.',
     resumePromptTitle: 'تم العثور على بطولة محفوظة',
     resumePromptText: 'هل تريد متابعة البطولة المحفوظة أم البدء من جديد؟',
+    incompatibleStateTitle: 'بطولة محفوظة غير متوافقة مع النظام الجديد',
+    incompatibleStateText: 'الملف المحفوظ يتبع نظام المجموعات القديم. يرجى إعادة التعيين وبدء بطولة جديدة بالنظام المحدّث (5 / 4 قبائل).',
     resumeButton: 'متابعة البطولة',
     resetButton: 'بدء بطولة جديدة',
     startTournament: 'بدء البطولة',

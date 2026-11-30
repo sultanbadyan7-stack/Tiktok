@@ -5,6 +5,7 @@ import { parseTribesCsv, createTribeMatcher } from '../src/tribes.js';
 import { createCommentEvent, createGiftEvent } from '../src/events.js';
 import { loadConfig } from '../src/config.js';
 import { TournamentEngine } from '../src/tournament/engine.js';
+import { formatRoundDisplayName, generateStagesSpec } from '../src/tournament/stages.js';
 
 function makeTribes(count) {
   const lines = ['official_name,aliases'];
@@ -27,12 +28,44 @@ function createEngine(count) {
   return { engine: new TournamentEngine({ tribes, matcher, config, rng }), tribes, config };
 }
 
+test('stage generation defines 5/4-tribe groups and top-2 qualification for 20 and 40 tribes', () => {
+  const spec20 = generateStagesSpec(20);
+  assert.equal(spec20.length, 3);
+  assert.deepEqual(
+    spec20.map((s) => [s.groupCount, s.groupSize, s.advancePerGroup, s.isFinal]),
+    [
+      [4, 5, 2, false],
+      [2, 4, 2, false],
+      [1, 4, 1, true],
+    ]
+  );
+
+  const spec40 = generateStagesSpec(40);
+  assert.equal(spec40.length, 4);
+  assert.deepEqual(
+    spec40.map((s) => [s.groupCount, s.groupSize, s.advancePerGroup, s.isFinal]),
+    [
+      [8, 5, 2, false],
+      [4, 4, 2, false],
+      [2, 4, 2, false],
+      [1, 4, 1, true],
+    ]
+  );
+
+  const names = Array.from({ length: 8 }, (_, i) => formatRoundDisplayName(spec40[0], i));
+  assert.equal(new Set(names).size, 8);
+  assert.throws(() => generateStagesSpec(16));
+});
+
 function runSimulatedTournament(count) {
   const { engine, config } = createEngine(count);
   let now = 1_000_000;
   engine.startTournament(now);
   assert.equal(engine.phase, 'draw');
-  assert.equal(engine.drawAssignments.length, count === 20 ? 2 : 4);
+  assert.equal(engine.drawAssignments.length, count === 20 ? 4 : 8);
+  for (const grp of engine.drawAssignments) {
+    assert.equal(grp.tribes.length, 5);
+  }
 
   // Gifts during draw must not count
   const drawGiftRes = engine.handleEvent(
@@ -65,6 +98,8 @@ function runSimulatedTournament(count) {
       roundsPlayed += 1;
       const snap = engine.getSnapshot();
       const activeIds = snap.lanes.map((l) => l.tribeId);
+      const expectedBarCount = snap.stageIndex === 0 ? 5 : 4;
+      assert.equal(activeIds.length, expectedBarCount);
 
       // Have one viewer per active tribe pick it and send descending gifts so there are no ties
       activeIds.forEach((tribeId, idx) => {
@@ -95,6 +130,7 @@ function runSimulatedTournament(count) {
 
       // If final, send 3 distinct supporters for the leader to verify top 3 list
       if (snap.isFinal) {
+        assert.equal(activeIds.length, 4);
         const winnerId = activeIds[0];
         ['topA', 'topB', 'topC'].forEach((uid, i) => {
           engine.handleEvent(
@@ -128,6 +164,7 @@ function runSimulatedTournament(count) {
     if (engine.phase === 'results') {
       const resSnap = engine.getSnapshot();
       assert.ok(resSnap.resultsData);
+      assert.equal(resSnap.resultsData.qualifiedTribes.length, 2);
       assert.ok(resSnap.resultsData.roundWinner);
       assert.ok(resSnap.resultsData.topSupporter);
       assert.ok(resSnap.resultsData.nextRound);
@@ -152,9 +189,9 @@ function runSimulatedTournament(count) {
   return { engine, roundsPlayed };
 }
 
-test('20-tribe tournament runs to completion across all 4 stages (5 rounds)', () => {
+test('20-tribe tournament runs to completion across all 3 stages (7 rounds)', () => {
   const { engine, roundsPlayed } = runSimulatedTournament(20);
-  assert.equal(roundsPlayed, 5); // 2 groups + 1 (10->5) + 1 (5->2) + 1 final
+  assert.equal(roundsPlayed, 7); // 4 groups of 5 + 2 semifinals of 4 + 1 final of 4
   assert.equal(engine.phase, 'champion');
   const snap = engine.getSnapshot();
   assert.ok(snap.championData);
@@ -162,9 +199,9 @@ test('20-tribe tournament runs to completion across all 4 stages (5 rounds)', ()
   assert.equal(snap.remainingTribesCount, 1);
 });
 
-test('40-tribe tournament runs to completion across all 5 stages (9 rounds)', () => {
+test('40-tribe tournament runs to completion across all 4 stages (15 rounds)', () => {
   const { engine, roundsPlayed } = runSimulatedTournament(40);
-  assert.equal(roundsPlayed, 9); // 4 + 2 + 1 + 1 + 1 final
+  assert.equal(roundsPlayed, 15); // 8 groups of 5 + 4 groups of 4 + 2 semifinals of 4 + 1 final of 4
   assert.equal(engine.phase, 'champion');
   const snap = engine.getSnapshot();
   assert.ok(snap.championData);
@@ -210,19 +247,17 @@ test('ties at qualification line trigger repeatable 1-minute tie-breaker rounds 
   engine.advanceSeconds(config.tournament.drawDurationSeconds, now);
 
   const lanes = engine.getSnapshot().lanes;
-  // Ranks 1..4 get high points, Rank 5 and Rank 6 tie at 50 points, Ranks 7..10 get 0
-  for (let i = 0; i < 4; i += 1) {
-    const tid = lanes[i].tribeId;
-    engine.handleEvent(
-      createCommentEvent({ source: 'test', viewer: { userId: `hi${i}`, nickname: `Hi${i}` }, comment: String(tid) }),
-      now
-    );
-    engine.handleEvent(
-      createGiftEvent({ source: 'test', viewer: { userId: `hi${i}`, nickname: `Hi${i}` }, giftId: '1', diamondCount: 200 - i * 10 }),
-      now
-    );
-  }
-  for (let i = 4; i < 6; i += 1) {
+  assert.equal(lanes.length, 5);
+  // Rank 1 gets high points, Rank 2 and Rank 3 tie at 50 points, Ranks 4..5 get 0
+  engine.handleEvent(
+    createCommentEvent({ source: 'test', viewer: { userId: 'hi0', nickname: 'Hi0' }, comment: String(lanes[0].tribeId) }),
+    now
+  );
+  engine.handleEvent(
+    createGiftEvent({ source: 'test', viewer: { userId: 'hi0', nickname: 'Hi0' }, giftId: '1', diamondCount: 200 }),
+    now
+  );
+  for (let i = 1; i <= 2; i += 1) {
     const tid = lanes[i].tribeId;
     engine.handleEvent(
       createCommentEvent({ source: 'test', viewer: { userId: `tie${i}`, nickname: `Tie${i}` }, comment: String(tid) }),
@@ -254,17 +289,16 @@ test('ties at qualification line trigger repeatable 1-minute tie-breaker rounds 
   // Break the tie in attempt #2
   const winnerTieId = engine.getSnapshot().lanes[0].tribeId;
   engine.handleEvent(
-    createGiftEvent({ source: 'test', viewer: { userId: 'tie4', nickname: 'Tie4' }, giftId: '1', diamondCount: 5 }),
+    createGiftEvent({ source: 'test', viewer: { userId: 'tie1', nickname: 'Tie1' }, giftId: '1', diamondCount: 5 }),
     now
   );
-  // Wait: ensure tie4's supportTribeId is winnerTieId
-  const tie4 = engine.viewers.get('tie4');
-  assert.equal(tie4.supportTribeId, winnerTieId);
+  const tie1 = engine.viewers.get('tie1');
+  assert.equal(tie1.supportTribeId, winnerTieId);
 
   engine.advanceSeconds(60, now);
   assert.equal(engine.phase, 'results');
-  assert.equal(engine.resultsData.qualifiedTribes.length, 5);
-  assert.equal(engine.resultsData.eliminatedTribes.length, 5);
+  assert.equal(engine.resultsData.qualifiedTribes.length, 2);
+  assert.equal(engine.resultsData.eliminatedTribes.length, 3);
 });
 
 test('Section 7 outside-round viewer rules: 60s hint cooldown, temp support, and auto-return to home tribe', () => {
@@ -329,8 +363,8 @@ test('Section 7 outside-round viewer rules: 60s hint cooldown, temp support, and
   assert.equal(g4.counted, true);
   assert.equal(g4.tribeId, groupATribe);
 
-  // Finish Group A cleanly (give top 5 distinct points) and enter Group B
-  engine.stageGroups[0].slice(0, 5).forEach((tid, idx) => {
+  // Finish Group A cleanly (give top 2 distinct points) and enter Group B
+  engine.stageGroups[0].slice(0, 2).forEach((tid, idx) => {
     engine.handleEvent(
       createCommentEvent({ source: 'test', viewer: { userId: `ga_${idx}`, nickname: `GA${idx}` }, comment: String(tid) }),
       now
@@ -383,9 +417,20 @@ test('host emergency controls (pause, resume, replay, manual adjust, skip) and s
 
   // Serialize and restore into a new instance
   const saved = engine.serialize();
+  assert.equal(TournamentEngine.isSavedStateCompatible(saved, 20).compatible, true);
   const restored = TournamentEngine.fromSavedState(saved, { tribes, matcher, config });
   assert.equal(restored.roundPoints[tid], 75);
   assert.equal(restored.viewers.get('u1').homeTribeId, tid);
+
+  // Old / incompatible state must be detected cleanly
+  const legacySaved = {
+    version: 1,
+    tribeCount: 20,
+    phase: 'active',
+    stageIndex: 0,
+    stageGroups: [Array.from({ length: 10 }, (_, i) => i + 1), Array.from({ length: 10 }, (_, i) => i + 11)],
+  };
+  assert.equal(TournamentEngine.isSavedStateCompatible(legacySaved, 20).compatible, false);
 
   // Replay resets points to 0 and restores full timer
   restored.replayRound(now);

@@ -1,13 +1,13 @@
 {
   "images": {
-    "characterRun": { "path": "/assets/character-run.png", "width": 512, "height": 512, "required": false },
-    "characterJump": { "path": "/assets/character-jump.png", "width": 512, "height": 512, "required": false },
-    "characterCelebrate": { "path": "/assets/character-celebrate.png", "width": 512, "height": 512, "required": false },
+    "characterRun": { "path": "/assets/character-run.png", "width": 512, "height": 512, "required": false, "unused": true },
+    "characterJump": { "path": "/assets/character-jump.png", "width": 512, "height": 512, "required": false, "unused": true },
+    "characterCelebrate": { "path": "/assets/character-celebrate.png", "width": 512, "height": 512, "required": false, "unused": true },
     "flagRed": { "path": "/assets/flag-red.png", "width": 256, "height": 160, "required": false },
     "bgMain": { "path": "/assets/bg-main.png", "width": 1080, "height": 1920, "required": false },
-    "laneStrip": { "path": "/assets/lane-strip.png", "width": 1080, "height": 180, "required": false },
+    "laneStrip": { "path": "/assets/lane-strip.png", "width": 1080, "height": 180, "required": false, "unused": true },
     "ornaments": { "path": "/assets/ornaments.png", "width": 1080, "height": 400, "required": false },
-    "finishLine": { "path": "/assets/finish-line.png", "width": 120, "height": 1200, "required": false },
+    "finishLine": { "path": "/assets/finish-line.png", "width": 120, "height": 1200, "required": false, "unused": true },
     "championFrame": { "path": "/assets/champion-frame.png", "width": 900, "height": 900, "required": false }
   },
   "sounds": {

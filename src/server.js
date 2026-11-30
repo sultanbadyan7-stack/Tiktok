@@ -58,6 +58,10 @@ function getAvailableAssets(assetsDir) {
   try {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     for (const [key, entry] of Object.entries(manifest.images || {})) {
+      if (entry.unused) {
+        result.images[key] = false;
+        continue;
+      }
       const rel = String(entry.path || '').replace(/^\/assets\/?/, '');
       const full = safeResolveUnder(assetsDir, rel);
       result.images[key] = Boolean(full && fs.existsSync(full));
@@ -109,18 +113,31 @@ export function createAppServer({ config: customConfig, isDemo = false, createTi
 
   let engine;
   let pendingResumePrompt = false;
+  let incompatibleSavedState = false;
+  let incompatibleReason = '';
 
   if (!isDemo) {
     const loaded = persistence.loadState();
     if (loaded.state && loaded.state.phase && loaded.state.phase !== 'idle') {
-      engine = TournamentEngine.fromSavedState(loaded.state, { tribes, matcher, config });
-      if (engine.phase !== 'champion') {
-        engine.pause('startup_resume');
+      const compat = TournamentEngine.isSavedStateCompatible(loaded.state, tribes.length);
+      if (!compat.compatible) {
+        engine = new TournamentEngine({ tribes, matcher, config });
+        pendingResumePrompt = true;
+        incompatibleSavedState = true;
+        incompatibleReason = compat.reason || 'incompatible_structure';
+        console.warn(
+          `[Server] Incompatible saved state detected (${incompatibleReason}); host must reset in /control.`
+        );
+      } else {
+        engine = TournamentEngine.fromSavedState(loaded.state, { tribes, matcher, config });
+        if (engine.phase !== 'champion') {
+          engine.pause('startup_resume');
+        }
+        pendingResumePrompt = true;
+        console.log(
+          `[Server] Loaded saved tournament state (phase=${engine.phase}${loaded.recoveredFromBackup ? ', recovered from backup' : ''}).`
+        );
       }
-      pendingResumePrompt = true;
-      console.log(
-        `[Server] Loaded saved tournament state (phase=${engine.phase}${loaded.recoveredFromBackup ? ', recovered from backup' : ''}).`
-      );
     } else {
       engine = new TournamentEngine({ tribes, matcher, config });
     }
@@ -202,15 +219,6 @@ export function createAppServer({ config: customConfig, isDemo = false, createTi
       return;
     }
 
-    if (pathname === '/game/config.json') {
-      res.writeHead(200, {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'no-store',
-      });
-      res.end(JSON.stringify({ characterPoses: config.characterPoses }));
-      return;
-    }
-
     if (pathname === '/game' || pathname === '/game/') {
       serveStaticFile(res, path.join(gameDir, 'index.html'));
       return;
@@ -261,6 +269,8 @@ export function createAppServer({ config: customConfig, isDemo = false, createTi
   function getControlMeta() {
     return {
       pendingResumePrompt,
+      incompatibleSavedState,
+      incompatibleReason,
       connectionState: { ...connectionState },
     };
   }
@@ -277,7 +287,12 @@ export function createAppServer({ config: customConfig, isDemo = false, createTi
     const now = Date.now();
     switch (msg.type) {
       case 'resolveResumePrompt': {
+        if (incompatibleSavedState && msg.action !== 'reset') {
+          throw new Error('Saved state is from an incompatible tournament format; reset is required');
+        }
         pendingResumePrompt = false;
+        incompatibleSavedState = false;
+        incompatibleReason = '';
         if (msg.action === 'reset') {
           engine.resetTournament();
           await persistence.clearState();
@@ -291,6 +306,8 @@ export function createAppServer({ config: customConfig, isDemo = false, createTi
 
       case 'start': {
         pendingResumePrompt = false;
+        incompatibleSavedState = false;
+        incompatibleReason = '';
         engine.startTournament(now);
         broadcastControlMeta();
         return { ok: true };
@@ -298,6 +315,8 @@ export function createAppServer({ config: customConfig, isDemo = false, createTi
 
       case 'reset': {
         pendingResumePrompt = false;
+        incompatibleSavedState = false;
+        incompatibleReason = '';
         engine.resetTournament();
         await persistence.clearState();
         broadcastControlMeta();

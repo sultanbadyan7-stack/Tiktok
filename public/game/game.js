@@ -4,20 +4,15 @@ const params = new URLSearchParams(window.location.search);
 if (params.get('transparent') === '1') {
   document.body.classList.add('is-transparent');
 }
-const isDebug = params.get('debug') === '1';
-if (isDebug) {
-  document.body.classList.add('is-debug');
-}
 
 const stageCanvas = document.getElementById('stage-canvas');
 const bgImageLayer = document.getElementById('bg-image-layer');
-const finishLineEl = document.getElementById('finish-line');
 const roundNameEl = document.getElementById('round-name');
 const leaderNameEl = document.getElementById('leader-name');
 const remainingCountEl = document.getElementById('remaining-count');
 const roundTimerEl = document.getElementById('round-timer');
 const x2BannerEl = document.getElementById('x2-banner');
-const lanesContainer = document.getElementById('lanes-container');
+const barsContainer = document.getElementById('bars-container');
 const hintToastEl = document.getElementById('hint-toast');
 const pausedBadgeEl = document.getElementById('paused-badge');
 const phaseOverlayEl = document.getElementById('phase-overlay');
@@ -44,46 +39,7 @@ function fitStage() {
 window.addEventListener('resize', fitStage);
 fitStage();
 
-// Per-pose pole-top anchor & flag angle config (loaded from /game/config.json)
-const DEFAULT_CHARACTER_POSES = {
-  run: { anchorX: 0.905, anchorY: 0.032, flagAngle: 12 },
-  jump: { anchorX: 0.9, anchorY: 0.042, flagAngle: 8 },
-  celebrate: { anchorX: 0.805, anchorY: 0.032, flagAngle: 0 },
-};
-let characterPoses = structuredClone(DEFAULT_CHARACTER_POSES);
-
-function mergePoseConfig(rawPose, fallbackPose) {
-  const src = rawPose && typeof rawPose === 'object' ? rawPose : {};
-  const clampFrac = (v, d) => {
-    const n = Number(v);
-    return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : d;
-  };
-  const ang = Number(src.flagAngle);
-  return {
-    anchorX: clampFrac(src.anchorX, fallbackPose.anchorX),
-    anchorY: clampFrac(src.anchorY, fallbackPose.anchorY),
-    flagAngle: Number.isFinite(ang) ? ang : fallbackPose.flagAngle,
-  };
-}
-
-async function loadGameVisualConfig() {
-  try {
-    const res = await fetch('/game/config.json');
-    if (res.ok) {
-      const data = await res.json();
-      const poses = data?.characterPoses || {};
-      characterPoses = {
-        run: mergePoseConfig(poses.run, DEFAULT_CHARACTER_POSES.run),
-        jump: mergePoseConfig(poses.jump, DEFAULT_CHARACTER_POSES.jump),
-        celebrate: mergePoseConfig(poses.celebrate, DEFAULT_CHARACTER_POSES.celebrate),
-      };
-    }
-  } catch {
-    // Fall back gracefully to DEFAULT_CHARACTER_POSES
-  }
-}
-
-// Asset availability map (fetched once so missing files never throw or log 404s)
+// Asset availability map (fetched once so unused or missing files never load)
 let availableAssets = { images: {}, sounds: {}, fonts: [] };
 const audioCache = new Map();
 
@@ -119,10 +75,6 @@ function applyStaticImageAssets() {
     bgImageLayer.style.backgroundImage = 'url("/assets/bg-main.png")';
     bgImageLayer.classList.add('has-asset');
   }
-  if (availableAssets.images?.finishLine) {
-    finishLineEl.style.backgroundImage = 'url("/assets/finish-line.png")';
-    finishLineEl.classList.add('has-asset');
-  }
   if (availableAssets.images?.ornaments) {
     const ornamentsEl = document.getElementById('ornaments-layer');
     if (ornamentsEl) {
@@ -154,29 +106,29 @@ function playSound(soundKey) {
   }
 }
 
-// Code-drawn particle FX (sparkles & stars) using requestAnimationFrame
+// Code-drawn particle FX (sparkles & stars for gifts, extra golden bursts for large gifts)
 const particles = [];
 let fxRafId = null;
 
 function spawnParticles(x, y, isLarge) {
-  const count = isLarge ? 42 : 14;
+  const count = isLarge ? 48 : 14;
   const colors = isLarge
     ? ['#ffe27a', '#ffd700', '#ffffff', '#ff9f1c', '#f59e0b']
     : ['#ffe27a', '#f0c954', '#ffffff'];
 
   for (let i = 0; i < count; i += 1) {
     const angle = Math.random() * Math.PI * 2;
-    const speed = (isLarge ? 3.5 : 1.8) + Math.random() * (isLarge ? 7 : 3.5);
+    const speed = (isLarge ? 3.8 : 1.8) + Math.random() * (isLarge ? 7.5 : 3.4);
     particles.push({
       x,
       y,
       vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - (isLarge ? 2.5 : 1.2),
-      size: (isLarge ? 5 : 3) + Math.random() * (isLarge ? 7 : 4),
+      vy: Math.sin(angle) * speed - (isLarge ? 2.6 : 1.2),
+      size: (isLarge ? 5.5 : 3) + Math.random() * (isLarge ? 7.5 : 4),
       alpha: 1,
-      decay: 0.018 + Math.random() * 0.018,
+      decay: 0.017 + Math.random() * 0.018,
       color: colors[i % colors.length],
-      isStar: Math.random() > 0.35,
+      isStar: isLarge ? Math.random() > 0.2 : Math.random() > 0.45,
       rot: Math.random() * Math.PI,
       vRot: (Math.random() - 0.5) * 0.16,
     });
@@ -245,11 +197,23 @@ function formatTimer(totalSec) {
   return `${mins}:${secs}`;
 }
 
+const SUPPORTER_NAME_MAX_LEN = 18;
+function formatSupporterName(rawName, fallback = 'داعم') {
+  const cleaned = String(rawName ?? '')
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const base = cleaned || fallback;
+  if (base.length <= SUPPORTER_NAME_MAX_LEN) return base;
+  return `${base.slice(0, SUPPORTER_NAME_MAX_LEN - 1)}…`;
+}
+
 function createAvatarEl(viewer, className) {
   const url = viewer?.profilePictureUrl;
-  const fallbackLetter = (viewer?.displayName || 'م').trim().charAt(0) || 'م';
+  const displayName = formatSupporterName(viewer?.displayName, 'م');
+  const fallbackLetter = displayName.charAt(0) || 'م';
 
-  if (url && (url.startsWith('https://') || url.startsWith('http://'))) {
+  if (typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'))) {
     const img = document.createElement('img');
     img.className = className;
     img.src = url;
@@ -270,357 +234,316 @@ function createAvatarEl(viewer, className) {
   return div;
 }
 
-// Faceless Arab character placeholder SVG (thobe + ghutra + agal, bare pole with gold ball on top)
-function createCharacterSvgPlaceholder() {
-  const svgNS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(svgNS, 'svg');
-  svg.setAttribute('viewBox', '0 0 80 100');
-  svg.setAttribute('class', 'character-img');
-
-  svg.innerHTML = `
-    <!-- Shadow -->
-    <ellipse cx="40" cy="94" rx="20" ry="4" fill="rgba(0,0,0,0.45)" />
-    <!-- White Thobe -->
-    <path d="M26 44 L54 44 L59 90 L21 90 Z" fill="#f9f5eb" stroke="#d9cbb0" stroke-width="1.5" />
-    <!-- Bisht/Collar Gold Trim -->
-    <path d="M36 44 L44 44 L42 66 L38 66 Z" fill="#e2b842" opacity="0.7" />
-    <!-- Faceless Head Silhouette -->
-    <ellipse cx="40" cy="27" rx="12" ry="14" fill="#3a2318" />
-    <!-- Ghutra (Red & White Shemagh drape) -->
-    <path d="M24 22 C24 10, 56 10, 56 22 L61 52 L50 50 L49 34 L31 34 L30 50 L19 52 Z" fill="#f8fafc" stroke="#b91c1c" stroke-width="1.5" />
-    <path d="M27 18 L53 18 L55 25 L25 25 Z" fill="#b91c1c" opacity="0.82" />
-    <!-- Black Agal -->
-    <rect x="26" y="13" width="28" height="5" rx="2.5" fill="#111111" stroke="#333333" stroke-width="0.8" />
-    <!-- Arm holding bare pole with gold ball on top -->
-    <path d="M52 48 L63 40" stroke="#f9f5eb" stroke-width="6" stroke-linecap="round" />
-    <line x1="60" y1="54" x2="72" y2="4" stroke="#b45309" stroke-width="3" stroke-linecap="round" />
-    <circle cx="72" cy="4" r="3.8" fill="#ffe27a" stroke="#b45309" stroke-width="1" />
-  `;
-  return svg;
-}
-
-const POSE_ASSET_KEYS = {
-  run: 'characterRun',
-  jump: 'characterJump',
-  celebrate: 'characterCelebrate',
-};
-
-const POSE_ASSET_URLS = {
-  run: '/assets/character-run.png',
-  jump: '/assets/character-jump.png',
-  celebrate: '/assets/character-celebrate.png',
-};
-
-const activeLanePoseControllers = new Set();
-let activeChampionPoseController = null;
-let debugPreviewPoseController = null;
-
-function fitPoseFrameToAspect(frameEl, boxW, boxH, natW, natH) {
-  if (!natW || !natH) return;
-  const scale = Math.min(boxW / natW, boxH / natH);
-  frameEl.style.width = `${(natW * scale).toFixed(2)}px`;
-  frameEl.style.height = `${(natH * scale).toFixed(2)}px`;
-}
-
-function createAnchoredCharacterVisual({
-  tribeName,
-  initialPose = 'run',
-  boxW = 66,
-  boxH = 82,
-  showDebugTag = false,
-  flagClass = '',
-}) {
-  const frameEl = document.createElement('div');
-  frameEl.className = 'character-pose-frame';
-
-  let charImg = null;
-  const assetKey = POSE_ASSET_KEYS[initialPose] || 'characterRun';
-  if (availableAssets.images?.[assetKey]) {
-    charImg = document.createElement('img');
-    charImg.className = 'character-img';
-    charImg.alt = tribeName || '';
-    charImg.addEventListener('load', () => {
-      fitPoseFrameToAspect(frameEl, boxW, boxH, charImg.naturalWidth, charImg.naturalHeight);
-    });
-    charImg.src = POSE_ASSET_URLS[initialPose] || POSE_ASSET_URLS.run;
-    if (charImg.complete && charImg.naturalWidth > 0) {
-      fitPoseFrameToAspect(frameEl, boxW, boxH, charImg.naturalWidth, charImg.naturalHeight);
-    }
-    frameEl.appendChild(charImg);
-  } else {
-    fitPoseFrameToAspect(frameEl, boxW, boxH, 80, 100);
-    frameEl.appendChild(createCharacterSvgPlaceholder());
-  }
-
-  const pivotEl = document.createElement('div');
-  pivotEl.className = 'flag-anchor-pivot';
-
+function createRedFlagEl(tribeName, extraClass = '') {
   const flagEl = document.createElement('div');
-  flagEl.className = flagClass ? `tribe-flag-attached ${flagClass}` : 'tribe-flag-attached';
+  flagEl.className = extraClass ? `tribe-flag ${extraClass}` : 'tribe-flag';
   if (availableAssets.images?.flagRed) {
-    flagEl.style.backgroundImage = 'url("/assets/flag-red.png")';
     flagEl.classList.add('has-asset');
+    const bg = document.createElement('div');
+    bg.className = 'tribe-flag-bg';
+    bg.style.backgroundImage = 'url("/assets/flag-red.png")';
+    flagEl.appendChild(bg);
   }
-
   const flagText = document.createElement('span');
   flagText.className = 'tribe-flag-text';
   flagText.textContent = tribeName || '';
   flagEl.appendChild(flagText);
-  pivotEl.appendChild(flagEl);
-  frameEl.appendChild(pivotEl);
+  return flagEl;
+}
 
-  let debugMarkerEl = null;
-  let debugTagEl = null;
-  if (isDebug) {
-    debugMarkerEl = document.createElement('div');
-    debugMarkerEl.className = 'debug-anchor-marker';
+// Persistent wide horizontal bar registry keyed by tribeId
+const barStateMap = new Map();
+let activeBarsSignature = '';
+let activeOrderSignature = '';
+let activeBarCount = 5;
 
-    const dot = document.createElement('div');
-    dot.className = 'debug-anchor-dot';
-    debugMarkerEl.appendChild(dot);
+const POINTS_TWEEN_DURATION_MS = 380;
+let pointsTweenRafId = null;
 
-    if (showDebugTag) {
-      debugTagEl = document.createElement('div');
-      debugTagEl.className = 'debug-anchor-tag';
-      debugMarkerEl.appendChild(debugTagEl);
+function tickPointsTween(now) {
+  let anyActive = false;
+  for (const els of barStateMap.values()) {
+    if (!els.isTweening) continue;
+    const elapsed = now - els.tweenStartTime;
+    const t = Math.min(1, elapsed / POINTS_TWEEN_DURATION_MS);
+    const eased = 1 - Math.pow(1 - t, 3);
+    els.displayPoints = els.tweenStartPts + (els.targetPoints - els.tweenStartPts) * eased;
+    els.ptsValueEl.textContent = Math.round(els.displayPoints).toLocaleString('en-US');
+    if (t >= 1) {
+      els.displayPoints = els.targetPoints;
+      els.isTweening = false;
+      els.ptsValueEl.textContent = els.targetPoints.toLocaleString('en-US');
+    } else {
+      anyActive = true;
     }
-
-    frameEl.appendChild(debugMarkerEl);
   }
-
-  const ctrl = {
-    frameEl,
-    charImg,
-    pivotEl,
-    debugMarkerEl,
-    debugTagEl,
-    currentPose: initialPose,
-    applyPose(poseName) {
-      const resolvedPose = characterPoses[poseName] ? poseName : 'run';
-      ctrl.currentPose = resolvedPose;
-      const cfg = characterPoses[resolvedPose] || DEFAULT_CHARACTER_POSES.run;
-
-      pivotEl.style.setProperty('--anchor-x', String(cfg.anchorX));
-      pivotEl.style.setProperty('--anchor-y', String(cfg.anchorY));
-      pivotEl.style.setProperty('--flag-angle', `${cfg.flagAngle}deg`);
-
-      if (charImg) {
-        const poseAssetKey = POSE_ASSET_KEYS[resolvedPose] || 'characterRun';
-        const targetUrl = availableAssets.images?.[poseAssetKey]
-          ? POSE_ASSET_URLS[resolvedPose]
-          : availableAssets.images?.characterRun
-            ? POSE_ASSET_URLS.run
-            : '';
-        if (targetUrl && charImg.getAttribute('src') !== targetUrl) {
-          charImg.src = targetUrl;
-          if (charImg.complete && charImg.naturalWidth > 0) {
-            fitPoseFrameToAspect(frameEl, boxW, boxH, charImg.naturalWidth, charImg.naturalHeight);
-          }
-        }
-      }
-
-      if (debugMarkerEl) {
-        debugMarkerEl.style.setProperty('--anchor-x', String(cfg.anchorX));
-        debugMarkerEl.style.setProperty('--anchor-y', String(cfg.anchorY));
-      }
-      if (debugTagEl) {
-        debugTagEl.textContent = `${resolvedPose} (${cfg.anchorX.toFixed(3)}, ${cfg.anchorY.toFixed(3)}) ${cfg.flagAngle}°`;
-      }
-    },
-  };
-
-  ctrl.applyPose(initialPose);
-  return ctrl;
+  pointsTweenRafId = anyActive ? requestAnimationFrame(tickPointsTween) : null;
 }
 
-// Persistent lane DOM registry keyed by tribeId to avoid layout thrashing
-const laneStateMap = new Map();
-let activeLanesSignature = '';
-let currentLaneStepPx = 132;
-let currentSnapshot = null;
-
-function buildLaneElement(laneData) {
-  const row = document.createElement('div');
-  row.className = 'lane-row';
-  if (availableAssets.images?.laneStrip) {
-    row.style.backgroundImage = 'url("/assets/lane-strip.png")';
-    row.classList.add('has-strip-asset');
+function schedulePointsTween(els, nextPoints) {
+  const target = Math.max(0, Math.round(Number(nextPoints) || 0));
+  if (els.targetPoints === target && !els.isTweening) {
+    return;
   }
+  els.tweenStartPts = els.displayPoints;
+  els.targetPoints = target;
+  els.tweenStartTime = performance.now();
+  els.isTweening = true;
+  if (!pointsTweenRafId) {
+    pointsTweenRafId = requestAnimationFrame(tickPointsTween);
+  }
+}
 
-  const info = document.createElement('div');
-  info.className = 'lane-info';
+function buildBarElement(laneData) {
+  const bar = document.createElement('div');
+  bar.className = 'tribe-bar';
 
-  const rankNum = document.createElement('div');
-  rankNum.className = 'rank-num';
+  const rightGroup = document.createElement('div');
+  rightGroup.className = 'bar-right-group';
 
-  const meta = document.createElement('div');
-  meta.className = 'tribe-meta';
+  const rankCircle = document.createElement('div');
+  rankCircle.className = 'rank-circle';
+  rankCircle.textContent = String(laneData.rank);
 
-  const nameLine = document.createElement('div');
-  nameLine.className = 'tribe-name-line';
+  const flagWrap = document.createElement('div');
+  flagWrap.className = 'tribe-flag-wrap';
+  const flagEl = createRedFlagEl(laneData.officialName);
+  flagWrap.appendChild(flagEl);
 
-  const numBadge = document.createElement('span');
-  numBadge.className = 'tribe-number';
-  numBadge.textContent = `#${laneData.number}`;
+  rightGroup.append(rankCircle, flagWrap);
 
-  const nameText = document.createElement('span');
-  nameText.textContent = laneData.officialName;
+  const leftGroup = document.createElement('div');
+  leftGroup.className = 'bar-left-group';
 
-  nameLine.append(numBadge, nameText);
+  const ptsValueEl = document.createElement('div');
+  ptsValueEl.className = 'bar-points';
+  ptsValueEl.textContent = (Number(laneData.points) || 0).toLocaleString('en-US');
 
-  const ptsText = document.createElement('div');
-  ptsText.className = 'tribe-points';
+  const ptsUnitEl = document.createElement('div');
+  ptsUnitEl.className = 'bar-points-unit';
+  ptsUnitEl.textContent = STRINGS_AR.currencyUnit;
 
-  meta.append(nameLine, ptsText);
-  info.append(rankNum, meta);
+  leftGroup.append(ptsValueEl, ptsUnitEl);
 
-  const corridor = document.createElement('div');
-  corridor.className = 'lane-corridor';
+  const fxLayer = document.createElement('div');
+  fxLayer.className = 'bar-fx-layer';
 
-  const runner = document.createElement('div');
-  runner.className = 'runner-actor';
+  const popupsEl = document.createElement('div');
+  popupsEl.className = 'bar-popups';
+  fxLayer.appendChild(popupsEl);
 
-  const popups = document.createElement('div');
-  popups.className = 'gift-popups';
+  bar.append(rightGroup, leftGroup, fxLayer);
 
-  const runnerBody = document.createElement('div');
-  runnerBody.className = 'runner-body';
-
-  const charVis = document.createElement('div');
-  charVis.className = 'character-visual';
-
-  const poseCtrl = createAnchoredCharacterVisual({
-    tribeName: laneData.officialName,
-    initialPose: 'run',
-    boxW: 66,
-    boxH: 82,
-    showDebugTag: laneData.rank === 1,
-  });
-  activeLanePoseControllers.add(poseCtrl);
-  charVis.appendChild(poseCtrl.frameEl);
-
-  runnerBody.append(charVis);
-  runner.append(popups, runnerBody);
-  corridor.appendChild(runner);
-  row.append(info, corridor);
-
+  const initPts = Math.max(0, Math.round(Number(laneData.points) || 0));
   return {
-    row,
-    rankNum,
-    ptsText,
-    corridor,
-    runner,
-    popups,
-    poseCtrl,
-    jumpTimer: null,
-    jumpToggle: false,
+    tribeId: laneData.tribeId,
+    bar,
+    rankCircle,
+    flagWrap,
+    ptsValueEl,
+    fxLayer,
+    popupsEl,
+    displayPoints: initPts,
+    targetPoints: initPts,
+    tweenStartPts: initPts,
+    tweenStartTime: 0,
+    isTweening: false,
     rankIndex: 0,
-    travelPx: 0,
     rank: laneData.rank,
+    popToggle: false,
+    popTimer: null,
+    largeGlowTimer: null,
+    effectQueue: [],
+    activeEffects: 0,
+    disposed: false,
   };
 }
 
-let cachedContainerH = 1290;
-let cachedCorridorW = 635;
-
-function refreshLaneGeometryCache() {
-  cachedContainerH = lanesContainer.clientHeight || 1290;
-  const firstEntry = laneStateMap.values().next().value;
-  if (firstEntry?.corridor?.clientWidth) {
-    cachedCorridorW = firstEntry.corridor.clientWidth;
+function clearBarRegistry() {
+  for (const els of barStateMap.values()) {
+    els.disposed = true;
+    clearTimeout(els.popTimer);
+    clearTimeout(els.largeGlowTimer);
   }
+  barStateMap.clear();
+  barsContainer.replaceChildren();
 }
-window.addEventListener('resize', refreshLaneGeometryCache);
 
-function renderLanes(lanes) {
-  const sig = lanes
+function renderBars(lanes) {
+  const count = lanes.length;
+  activeBarCount = Math.max(1, count);
+
+  const gap = count <= 2 ? 28 : count <= 4 ? 22 : 16;
+  barsContainer.style.setProperty('--bar-gap', `${gap}px`);
+  barsContainer.classList.toggle('count-4', count === 4);
+  barsContainer.classList.toggle('count-2', count <= 2);
+
+  const setSig = lanes
     .map((l) => l.tribeId)
     .sort((a, b) => a - b)
     .join(',');
 
-  if (sig !== activeLanesSignature) {
-    activeLanesSignature = sig;
-    lanesContainer.replaceChildren();
-    laneStateMap.clear();
-    activeLanePoseControllers.clear();
+  if (setSig !== activeBarsSignature) {
+    activeBarsSignature = setSig;
+    activeOrderSignature = lanes.map((l) => l.tribeId).join(',');
+    clearBarRegistry();
     for (const lane of lanes) {
-      const els = buildLaneElement(lane);
-      laneStateMap.set(lane.tribeId, els);
-      lanesContainer.appendChild(els.row);
+      const els = buildBarElement(lane);
+      barStateMap.set(lane.tribeId, els);
+      barsContainer.appendChild(els.bar);
     }
-    refreshLaneGeometryCache();
   }
 
-  const count = Math.max(1, lanes.length);
-  const gap = count <= 2 ? 28 : count <= 5 ? 18 : 10;
-  const laneH = Math.min(260, Math.floor((cachedContainerH - gap * (count - 1)) / count));
-  currentLaneStepPx = laneH + gap;
-  lanesContainer.style.setProperty('--lane-h', `${laneH}px`);
+  // FLIP reordering only when rank ordering actually changes (first place on top)
+  const orderSig = lanes.map((l) => l.tribeId).join(',');
+  if (orderSig !== activeOrderSignature) {
+    activeOrderSignature = orderSig;
 
-  // Update positions & scores via GPU transforms only (zero layout reads)
-  const travelRange = Math.max(40, cachedCorridorW - 150);
+    const prevTops = new Map();
+    for (const lane of lanes) {
+      const els = barStateMap.get(lane.tribeId);
+      if (els) prevTops.set(lane.tribeId, els.bar.offsetTop);
+    }
+
+    for (const lane of lanes) {
+      const els = barStateMap.get(lane.tribeId);
+      if (els) barsContainer.appendChild(els.bar);
+    }
+
+    const deltas = [];
+    for (const lane of lanes) {
+      const els = barStateMap.get(lane.tribeId);
+      if (!els) continue;
+      const newTop = els.bar.offsetTop;
+      const prevTop = prevTops.get(lane.tribeId);
+      const dy = typeof prevTop === 'number' ? prevTop - newTop : 0;
+      if (dy !== 0) {
+        els.bar.style.transition = 'none';
+        els.bar.style.transform = `translate3d(0, ${dy}px, 0)`;
+        deltas.push(els.bar);
+      }
+    }
+
+    if (deltas.length > 0) {
+      void barsContainer.offsetHeight;
+      requestAnimationFrame(() => {
+        for (const barEl of deltas) {
+          barEl.style.transition = '';
+          barEl.style.transform = 'translate3d(0, 0, 0)';
+        }
+      });
+    }
+  }
+
   for (let i = 0; i < lanes.length; i += 1) {
     const lane = lanes[i];
-    const els = laneStateMap.get(lane.tribeId);
+    const els = barStateMap.get(lane.tribeId);
     if (!els) continue;
-
     els.rankIndex = i;
     els.rank = lane.rank;
-    els.rankNum.textContent = String(lane.rank);
-    els.ptsText.textContent = `${lane.points.toLocaleString('en-US')} ${STRINGS_AR.currencyUnit}`;
-    els.row.classList.toggle('is-leader', lane.rank === 1);
-
-    const yOffset = i * currentLaneStepPx;
-    els.row.style.transform = `translate3d(0, ${yOffset}px, 0)`;
-
-    const travelPx = Math.round(lane.progress * travelRange);
-    els.travelPx = travelPx;
-    els.runner.style.transform = `translate3d(${-travelPx}px, 0, 0)`;
+    els.rankCircle.textContent = String(lane.rank);
+    els.bar.classList.toggle('is-leader', lane.rank === 1);
+    schedulePointsTween(els, lane.points);
   }
 }
 
-function triggerGiftVisual(gift) {
-  const els = laneStateMap.get(gift.tribeId);
+// Per-bar gift effect queue & concurrency limit (smooth performance with 5 bars)
+const MAX_CONCURRENT_EFFECTS_PER_BAR = 2;
+const MAX_QUEUE_PER_BAR = 12;
+const EFFECT_SLOT_RELEASE_MS = 780;
+
+function getBarVirtualCenterY(els) {
+  const stageTop = 230;
+  const stageHeight = 1360;
+  const slotH = stageHeight / Math.max(1, activeBarCount);
+  return stageTop + (els.rankIndex + 0.5) * slotH;
+}
+
+function playSingleGiftEffect(els, gift) {
+  // 1. Flag pop/shake (alternating keyframes to avoid synchronous reflow)
+  els.popToggle = !els.popToggle;
+  els.flagWrap.classList.remove('is-gift-pop-a', 'is-gift-pop-b');
+  els.flagWrap.classList.add(els.popToggle ? 'is-gift-pop-a' : 'is-gift-pop-b');
+  clearTimeout(els.popTimer);
+  els.popTimer = setTimeout(() => {
+    if (!els.disposed) {
+      els.flagWrap.classList.remove('is-gift-pop-a', 'is-gift-pop-b');
+    }
+  }, 540);
+
+  // 2. Floating +N points rising up from the bar
+  const ptsEl = document.createElement('div');
+  ptsEl.className = gift.isLarge ? 'bar-floating-pts large' : 'bar-floating-pts';
+  ptsEl.textContent = `+${(Number(gift.points) || 0).toLocaleString('en-US')}`;
+  els.fxLayer.appendChild(ptsEl);
+  setTimeout(() => ptsEl.remove(), 1300);
+
+  // 3. Supporter popup inside the bar (profile picture + escaped length-capped name)
+  const popup = document.createElement('div');
+  popup.className = gift.isLarge ? 'bar-supporter-popup large' : 'bar-supporter-popup';
+  const avatar = createAvatarEl(gift.viewer, 'bar-popup-avatar');
+  const nameSpan = document.createElement('span');
+  nameSpan.className = 'bar-popup-name';
+  nameSpan.textContent = formatSupporterName(gift.viewer?.displayName);
+  popup.append(avatar, nameSpan);
+
+  while (els.popupsEl.childElementCount >= MAX_CONCURRENT_EFFECTS_PER_BAR) {
+    els.popupsEl.firstElementChild.remove();
+  }
+  els.popupsEl.appendChild(popup);
+  setTimeout(() => popup.remove(), 1500);
+
+  // 4. Large-gift golden code-drawn celebration effect (sparkles & stars on canvas)
+  const virtualY = getBarVirtualCenterY(els);
+  if (gift.isLarge) {
+    els.bar.classList.add('is-large-gift');
+    clearTimeout(els.largeGlowTimer);
+    els.largeGlowTimer = setTimeout(() => {
+      if (!els.disposed) {
+        els.bar.classList.remove('is-large-gift');
+      }
+    }, 950);
+    spawnParticles(640, virtualY, true);
+    spawnParticles(240, virtualY, true);
+  } else {
+    spawnParticles(640, virtualY, false);
+  }
+}
+
+function pumpBarEffectQueue(els) {
+  if (els.disposed) return;
+  while (els.activeEffects < MAX_CONCURRENT_EFFECTS_PER_BAR && els.effectQueue.length > 0) {
+    const nextGift = els.effectQueue.shift();
+    els.activeEffects += 1;
+    playSingleGiftEffect(els, nextGift);
+    setTimeout(() => {
+      if (els.disposed) return;
+      els.activeEffects = Math.max(0, els.activeEffects - 1);
+      pumpBarEffectQueue(els);
+    }, EFFECT_SLOT_RELEASE_MS);
+  }
+}
+
+function enqueueGiftEffect(gift) {
+  const els = barStateMap.get(gift?.tribeId);
   if (!els) return;
 
-  // Alternate animation class to avoid forced synchronous reflow (offsetWidth)
-  els.jumpToggle = !els.jumpToggle;
-  els.runner.classList.remove('is-jumping-a', 'is-jumping-b', 'is-large-gift');
-  els.runner.classList.add(els.jumpToggle ? 'is-jumping-a' : 'is-jumping-b');
-  if (gift.isLarge) {
-    els.runner.classList.add('is-large-gift');
+  if (els.effectQueue.length >= MAX_QUEUE_PER_BAR && !gift.isLarge) {
+    const tail = els.effectQueue[els.effectQueue.length - 1];
+    tail.points = (Number(tail.points) || 0) + (Number(gift.points) || 0);
+    if (gift.viewer?.displayName) {
+      tail.viewer = gift.viewer;
+    }
+  } else {
+    els.effectQueue.push({
+      tribeId: gift.tribeId,
+      points: Number(gift.points) || 0,
+      isLarge: Boolean(gift.isLarge),
+      viewer: gift.viewer || {},
+    });
   }
 
-  els.poseCtrl.applyPose('jump');
-
-  clearTimeout(els.jumpTimer);
-  els.jumpTimer = setTimeout(() => {
-    els.runner.classList.remove('is-jumping-a', 'is-jumping-b', 'is-large-gift');
-    els.poseCtrl.applyPose('run');
-  }, 550);
-
-  // Floating popup with +points, viewer name & picture
-  const popup = document.createElement('div');
-  popup.className = gift.isLarge ? 'gift-popup large' : 'gift-popup';
-
-  const avatar = createAvatarEl(gift.viewer, 'gift-popup-avatar');
-  const nameSpan = document.createElement('span');
-  nameSpan.className = 'gift-popup-name';
-  nameSpan.textContent = gift.viewer.displayName;
-
-  const ptsSpan = document.createElement('span');
-  ptsSpan.className = 'gift-popup-pts';
-  ptsSpan.textContent = `+${gift.points}`;
-
-  popup.append(avatar, nameSpan, ptsSpan);
-  els.popups.appendChild(popup);
-  setTimeout(() => popup.remove(), 1800);
-
-  // Compute particle spawn coordinates from cached virtual 1080x1920 geometry (zero layout thrash)
-  const laneH = currentLaneStepPx;
-  const fxX = Math.max(120, 725 - els.travelPx);
-  const fxY = 235 + els.rankIndex * currentLaneStepPx + laneH * 0.45;
-  spawnParticles(fxX, fxY, Boolean(gift.isLarge));
+  pumpBarEffectQueue(els);
 }
 
 function renderSupportersFeed(supporters) {
@@ -631,7 +554,8 @@ function renderSupportersFeed(supporters) {
     row.className = 'supporter-item';
 
     const text = document.createElement('span');
-    text.textContent = `${s.viewer.displayName} ${STRINGS_AR.game.supporterAction} ${s.giftName} ${STRINGS_AR.game.supporterToTribe} ${s.tribeName}`;
+    const safeViewer = formatSupporterName(s.viewer?.displayName);
+    text.textContent = `${safeViewer} ${STRINGS_AR.game.supporterAction} ${s.giftName} ${STRINGS_AR.game.supporterToTribe} ${s.tribeName}`;
 
     const pts = document.createElement('span');
     pts.className = 'supporter-pts';
@@ -652,7 +576,6 @@ function renderOverlay(snapshot) {
     if (lastOverlayKey !== 'active') {
       lastOverlayKey = 'active';
       overlayRefs = {};
-      activeChampionPoseController = null;
       phaseOverlayEl.classList.remove('visible');
       phaseOverlayEl.replaceChildren();
     }
@@ -699,7 +622,7 @@ function renderOverlay(snapshot) {
       sub.className = 'overlay-subtitle';
 
       const grid = document.createElement('div');
-      grid.className = 'draw-groups-grid';
+      grid.className = groups.length > 4 ? 'draw-groups-grid groups-8' : 'draw-groups-grid';
 
       const chips = [];
       for (const grp of groups) {
@@ -782,7 +705,7 @@ function renderOverlay(snapshot) {
         const supName = document.createElement('div');
         supName.style.fontSize = '26px';
         supName.style.fontWeight = '700';
-        supName.textContent = `${r.topSupporter.displayName} (+${r.topSupporter.points})`;
+        supName.textContent = `${formatSupporterName(r.topSupporter.displayName)} (+${r.topSupporter.points})`;
         supInfo.append(supLabel, supName);
         supRight.appendChild(supInfo);
       }
@@ -859,48 +782,28 @@ function renderOverlay(snapshot) {
       const countdown = document.createElement('div');
       countdown.className = 'overlay-countdown';
 
-      const faceoff = document.createElement('div');
-      faceoff.className = 'faceoff-row';
+      const grid = document.createElement('div');
+      grid.className = 'faceoff-grid';
 
-      const makeFinalist = (t) => {
+      for (const finalist of finalists) {
         const box = document.createElement('div');
         box.className = 'faceoff-tribe';
-        const flag = document.createElement('div');
-        flag.className = 'tribe-flag';
-        if (availableAssets.images?.flagRed) {
-          flag.style.backgroundImage = 'url("/assets/flag-red.png")';
-          flag.classList.add('has-asset');
-        }
-        flag.style.margin = '0';
-        flag.style.width = '180px';
-        flag.style.height = '84px';
-        const ft = document.createElement('span');
-        ft.className = 'tribe-flag-text';
-        ft.style.fontSize = '30px';
-        ft.style.maxWidth = '160px';
-        ft.textContent = t?.officialName || '';
-        flag.appendChild(ft);
-
+        const flag = createRedFlagEl(finalist.officialName, 'faceoff-flag');
         const num = document.createElement('div');
         num.style.fontSize = '26px';
+        num.style.fontWeight = '700';
         num.style.color = 'var(--gold-primary)';
-        num.textContent = t ? `#${t.number}` : '';
+        num.textContent = `#${finalist.number}`;
         box.append(flag, num);
-        return box;
-      };
-
-      const vs = document.createElement('div');
-      vs.className = 'faceoff-vs';
-      vs.textContent = 'VS';
-
-      faceoff.append(makeFinalist(finalists[0]), vs, makeFinalist(finalists[1]));
+        grid.appendChild(box);
+      }
 
       const prize = document.createElement('div');
       prize.className = 'prize-banner';
       prize.textContent = STRINGS_AR.game.finalPrizeAnnouncement;
 
       overlayRefs = { countdown };
-      phaseOverlayEl.append(title, countdown, faceoff, prize);
+      phaseOverlayEl.append(title, countdown, grid, prize);
     }
 
     if (overlayRefs.countdown) {
@@ -928,17 +831,7 @@ function renderOverlay(snapshot) {
     title.className = 'overlay-title';
     title.textContent = STRINGS_AR.game.championTitle;
 
-    const celebWrap = document.createElement('div');
-    celebWrap.className = 'champion-celebrate-wrap';
-    activeChampionPoseController = createAnchoredCharacterVisual({
-      tribeName: c.tribe.officialName,
-      initialPose: 'celebrate',
-      boxW: 150,
-      boxH: 150,
-      showDebugTag: true,
-      flagClass: 'is-celebrate',
-    });
-    celebWrap.appendChild(activeChampionPoseController.frameEl);
+    const winnerFlag = createRedFlagEl(c.tribe.officialName, 'champion-flag');
 
     const name = document.createElement('div');
     name.className = 'champion-name';
@@ -948,7 +841,7 @@ function renderOverlay(snapshot) {
     pts.className = 'overlay-subtitle';
     pts.textContent = `${c.tribe.points.toLocaleString('en-US')} ${STRINGS_AR.currencyUnit}`;
 
-    frame.append(title, celebWrap, name, pts);
+    frame.append(title, winnerFlag, name, pts);
 
     const supHeader = document.createElement('div');
     supHeader.className = 'overlay-subtitle';
@@ -975,7 +868,7 @@ function renderOverlay(snapshot) {
         const sn = document.createElement('div');
         sn.style.fontSize = '24px';
         sn.style.fontWeight = '700';
-        sn.textContent = s.displayName;
+        sn.textContent = formatSupporterName(s.displayName);
 
         const sp = document.createElement('div');
         sp.style.fontSize = '22px';
@@ -1000,7 +893,7 @@ function renderOverlay(snapshot) {
 
 let hintTimeout = null;
 function showOutsideRoundHint(hint) {
-  const viewerName = hint?.viewer?.displayName ? `${hint.viewer.displayName}: ` : '';
+  const viewerName = hint?.viewer?.displayName ? `${formatSupporterName(hint.viewer.displayName)}: ` : '';
   hintToastEl.textContent = `${viewerName}${hint?.message || STRINGS_AR.game.outsideRoundHint}`;
   hintToastEl.classList.add('visible');
   clearTimeout(hintTimeout);
@@ -1011,9 +904,7 @@ function showOutsideRoundHint(hint) {
 
 function renderSnapshot(snapshot) {
   if (!snapshot) return;
-  currentSnapshot = snapshot;
 
-  // Toggle golden Final theme
   const useFinalTheme = Boolean(snapshot.isFinal || snapshot.phase === 'champion');
   stageCanvas.classList.toggle('theme-final', useFinalTheme);
 
@@ -1025,7 +916,7 @@ function renderSnapshot(snapshot) {
   x2BannerEl.classList.toggle('visible', Boolean(snapshot.isDoublePoints));
   pausedBadgeEl.classList.toggle('visible', Boolean(snapshot.isPaused));
 
-  renderLanes(snapshot.lanes || []);
+  renderBars(snapshot.lanes || []);
   renderSupportersFeed(snapshot.recentSupporters || []);
   renderOverlay(snapshot);
 }
@@ -1053,7 +944,7 @@ function connectWebSocket() {
     if (msg.type === 'snapshot') {
       renderSnapshot(msg.data);
     } else if (msg.type === 'giftCounted') {
-      triggerGiftVisual(msg.data);
+      enqueueGiftEffect(msg.data);
     } else if (msg.type === 'outsideRoundHint') {
       showOutsideRoundHint(msg.data);
     } else if (msg.type === 'roundStart') {
@@ -1078,145 +969,5 @@ function connectWebSocket() {
   });
 }
 
-function refreshVisibleAnchors() {
-  for (const ctrl of activeLanePoseControllers) {
-    ctrl.applyPose(ctrl.currentPose);
-  }
-  if (activeChampionPoseController) {
-    activeChampionPoseController.applyPose(activeChampionPoseController.currentPose);
-  }
-  if (debugPreviewPoseController) {
-    debugPreviewPoseController.applyPose(debugPreviewPoseController.currentPose);
-  }
-}
-
-function initDebugOverlay() {
-  if (!isDebug) return;
-
-  let selectedPose = 'run';
-  const hud = document.createElement('aside');
-  hud.className = 'debug-hud';
-
-  const header = document.createElement('div');
-  header.className = 'debug-hud-title';
-  const hTitle = document.createElement('span');
-  hTitle.textContent = 'Anchor Debug (?debug=1)';
-  header.appendChild(hTitle);
-
-  const tabs = document.createElement('div');
-  tabs.className = 'debug-pose-tabs';
-  const tabBtns = {};
-  for (const pose of ['run', 'jump', 'celebrate']) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'debug-pose-btn';
-    btn.textContent = pose;
-    btn.addEventListener('click', () => {
-      selectedPose = pose;
-      syncInputs();
-      debugPreviewPoseController.applyPose(selectedPose);
-      for (const p of ['run', 'jump', 'celebrate']) {
-        tabBtns[p].classList.toggle('active', p === selectedPose);
-      }
-    });
-    tabBtns[pose] = btn;
-    tabs.appendChild(btn);
-  }
-  tabBtns.run.classList.add('active');
-
-  const previewStage = document.createElement('div');
-  previewStage.className = 'debug-preview-stage';
-  const previewWrap = document.createElement('div');
-  previewWrap.className = 'debug-preview-wrap';
-  debugPreviewPoseController = createAnchoredCharacterVisual({
-    tribeName: 'عتيبة',
-    initialPose: 'run',
-    boxW: 112,
-    boxH: 136,
-    showDebugTag: true,
-  });
-  previewWrap.appendChild(debugPreviewPoseController.frameEl);
-  previewStage.appendChild(previewWrap);
-
-  const controls = document.createElement('div');
-  controls.className = 'debug-controls-grid';
-
-  const makeSliderRow = (labelText, key, min, max, step) => {
-    const row = document.createElement('div');
-    row.className = 'debug-control-row';
-
-    const lbl = document.createElement('span');
-    lbl.textContent = labelText;
-
-    const range = document.createElement('input');
-    range.type = 'range';
-    range.min = String(min);
-    range.max = String(max);
-    range.step = String(step);
-
-    const num = document.createElement('input');
-    num.type = 'number';
-    num.min = String(min);
-    num.max = String(max);
-    num.step = String(step);
-
-    const onChange = (rawVal) => {
-      const parsed = Number(rawVal);
-      if (!Number.isFinite(parsed)) return;
-      characterPoses[selectedPose][key] = key === 'flagAngle'
-        ? Math.round(parsed)
-        : Math.min(1, Math.max(0, Number(parsed.toFixed(3))));
-      syncInputs();
-      refreshVisibleAnchors();
-    };
-
-    range.addEventListener('input', () => onChange(range.value));
-    num.addEventListener('input', () => onChange(num.value));
-
-    row.append(lbl, range, num);
-    controls.appendChild(row);
-    return { range, num };
-  };
-
-  const xInputs = makeSliderRow('anchorX', 'anchorX', 0, 1, 0.005);
-  const yInputs = makeSliderRow('anchorY', 'anchorY', 0, 1, 0.005);
-  const angleInputs = makeSliderRow('flagAngle', 'flagAngle', -180, 180, 1);
-
-  const jsonBox = document.createElement('pre');
-  jsonBox.className = 'debug-json-box';
-
-  const copyBtn = document.createElement('button');
-  copyBtn.type = 'button';
-  copyBtn.className = 'debug-copy-btn';
-  copyBtn.textContent = 'Copy characterPoses JSON';
-  copyBtn.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(jsonBox.textContent);
-      copyBtn.textContent = 'Copied!';
-      setTimeout(() => {
-        copyBtn.textContent = 'Copy characterPoses JSON';
-      }, 1400);
-    } catch {
-      copyBtn.textContent = 'Select & copy JSON above';
-    }
-  });
-
-  function syncInputs() {
-    const p = characterPoses[selectedPose];
-    xInputs.range.value = String(p.anchorX);
-    xInputs.num.value = String(p.anchorX);
-    yInputs.range.value = String(p.anchorY);
-    yInputs.num.value = String(p.anchorY);
-    angleInputs.range.value = String(p.flagAngle);
-    angleInputs.num.value = String(p.flagAngle);
-    jsonBox.textContent = JSON.stringify({ characterPoses }, null, 2);
-  }
-
-  syncInputs();
-  hud.append(header, tabs, previewStage, controls, jsonBox, copyBtn);
-  stageCanvas.appendChild(hud);
-}
-
-await Promise.all([loadGameVisualConfig(), loadAssetAvailability()]);
-initDebugOverlay();
+await loadAssetAvailability();
 connectWebSocket();

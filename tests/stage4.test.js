@@ -140,6 +140,44 @@ test('Stage 4 /control routes, WS commands, streak test mode, emergency buttons,
     ws2.close();
   } finally {
     await app2.stop();
+  }
+
+  // Write legacy/incompatible v1 state (10-tribe groups) and verify server does not crash and asks host to reset
+  fs.writeFileSync(
+    cfg.paths.stateFile,
+    JSON.stringify({
+      version: 1,
+      tribeCount: 20,
+      phase: 'active',
+      stageIndex: 0,
+      stageGroups: [Array.from({ length: 10 }, (_, i) => i + 1), Array.from({ length: 10 }, (_, i) => i + 11)],
+      groupIndex: 0,
+      activeTribeIds: Array.from({ length: 10 }, (_, i) => i + 1),
+    }),
+    'utf8'
+  );
+
+  const app3 = createAppServer({ config: cfg });
+  await app3.start();
+  try {
+    assert.equal(app3.engine.phase, 'idle');
+    const ws3 = new WebSocket(`ws://127.0.0.1:${app3.httpServer.address().port}/ws?role=control`);
+    const meta3 = await waitForMessage(ws3, (m) => m.type === 'controlMeta');
+    assert.equal(meta3.data.pendingResumePrompt, true);
+    assert.equal(meta3.data.incompatibleSavedState, true);
+
+    ws3.send(JSON.stringify({ type: 'resolveResumePrompt', requestId: 20, action: 'continue' }));
+    const denyAck = await waitForMessage(ws3, (m) => m.type === 'commandResult' && m.requestId === 20);
+    assert.equal(denyAck.ok, false);
+
+    ws3.send(JSON.stringify({ type: 'resolveResumePrompt', requestId: 21, action: 'reset' }));
+    const resetAck = await waitForMessage(ws3, (m) => m.type === 'commandResult' && m.requestId === 21);
+    assert.equal(resetAck.ok, true);
+    assert.equal(app3.engine.phase, 'idle');
+
+    ws3.close();
+  } finally {
+    await app3.stop();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

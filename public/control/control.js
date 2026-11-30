@@ -130,7 +130,15 @@ function sendCommand(type, payload = {}) {
 
 function renderControlMeta(meta) {
   if (!meta) return;
+  const isIncompatible = Boolean(meta.incompatibleSavedState);
   resumeBannerEl.classList.toggle('visible', Boolean(meta.pendingResumePrompt));
+  document.getElementById('resume-title').textContent = isIncompatible
+    ? C.incompatibleStateTitle
+    : C.resumePromptTitle;
+  document.getElementById('resume-text').textContent = isIncompatible
+    ? C.incompatibleStateText
+    : C.resumePromptText;
+  document.getElementById('btn-resume-saved').style.display = isIncompatible ? 'none' : '';
 
   const cs = meta.connectionState || { status: 'disconnected' };
   connStatusEl.className = `conn-status ${cs.status}`;

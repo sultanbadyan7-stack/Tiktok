@@ -1,4 +1,4 @@
-/* Centralized theme variables (colors and fonts) for easy tuning in Stage 6. */
+/* Centralized theme variables (colors and fonts) for the Game Screen (/game). */
 
 :root {
   /* Fonts: offline-safe Arabic-capable stack; local @font-face can be added from /assets/fonts/ */
@@ -11,25 +11,30 @@
   --bg-mid: #420b13;
   --bg-accent: #68121f;
   --surface-card: rgba(34, 7, 12, 0.84);
-  --surface-lane: rgba(58, 12, 20, 0.78);
-  --surface-lane-leader: rgba(94, 24, 20, 0.9);
-  --border-gold: rgba(212, 175, 55, 0.45);
+  --surface-bar: rgba(58, 12, 20, 0.82);
+  --surface-bar-leader: rgba(88, 18, 22, 0.9);
+  --surface-bar-stage: rgba(18, 4, 7, 0.36);
+  --border-gold: rgba(212, 175, 55, 0.48);
   --border-gold-strong: #f0c954;
 
   --gold-primary: #e2b842;
   --gold-bright: #ffe27a;
   --gold-dim: #b48a28;
+  --rank-circle-bg: linear-gradient(145deg, #ffe27a 0%, #d4a32c 100%);
+  --rank-circle-text: #2a0709;
   --crimson-flag: #c61a24;
   --crimson-flag-dark: #8e0f17;
 
   --text-primary: #fff8ea;
   --text-secondary: #e8d2a6;
   --text-muted: #c2a57a;
+  --text-shadow-bar: 0 2px 6px rgba(0, 0, 0, 0.88);
+  --text-shadow-strong: 0 2px 8px rgba(0, 0, 0, 0.9);
 
   --qualify-green: #22c55e;
   --eliminate-red: #ef4444;
   --x2-bg: linear-gradient(90deg, #b91c1c, #d97706, #b91c1c);
-  --text-shadow-strong: 0 2px 8px rgba(0, 0, 0, 0.85);
+  --popup-bg: rgba(24, 6, 9, 0.94);
   --transparent-card-bg: rgba(24, 5, 8, 0.88);
 
   --canvas-width: 1080px;
@@ -42,8 +47,9 @@
   --bg-mid: #4d3509;
   --bg-accent: #7a5510;
   --surface-card: rgba(38, 26, 5, 0.9);
-  --surface-lane: rgba(66, 46, 10, 0.84);
-  --surface-lane-leader: rgba(108, 74, 14, 0.95);
+  --surface-bar: rgba(66, 44, 10, 0.84);
+  --surface-bar-leader: rgba(104, 70, 14, 0.94);
+  --surface-bar-stage: rgba(26, 18, 4, 0.42);
   --border-gold: rgba(255, 224, 115, 0.65);
   --border-gold-strong: #ffe98a;
   --gold-primary: #ffd55a;

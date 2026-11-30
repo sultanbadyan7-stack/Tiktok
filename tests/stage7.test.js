@@ -65,9 +65,10 @@ test('Stage 7: eliminated home-tribe viewer can support a qualified tribe in lat
   engine.startTournament(now);
   engine.advanceSeconds(config.tournament.drawDurationSeconds, now);
 
-  // Give top 5 in Group A points; bottom 5 (including index 9) get 0 and are eliminated
+  // Give top 2 in Group A points; bottom 3 (including index 4) get 0 and are eliminated
   const groupALanes = engine.getSnapshot().lanes;
-  for (let i = 0; i < 5; i += 1) {
+  assert.equal(groupALanes.length, 5);
+  for (let i = 0; i < 2; i += 1) {
     const tid = groupALanes[i].tribeId;
     engine.handleEvent(
       createCommentEvent({ source: 'test', viewer: { userId: `a${i}`, nickname: `A${i}` }, comment: String(tid) }),
@@ -79,7 +80,7 @@ test('Stage 7: eliminated home-tribe viewer can support a qualified tribe in lat
     );
   }
 
-  const eliminatedTribe = groupALanes[9].tribeId;
+  const eliminatedTribe = groupALanes[4].tribeId;
   const qualifiedTribe = groupALanes[0].tribeId;
 
   // Viewer picks the tribe that gets eliminated
@@ -88,26 +89,29 @@ test('Stage 7: eliminated home-tribe viewer can support a qualified tribe in lat
     now
   );
 
-  // Finish Group A and Group B to reach Stage 2
-  engine.skipToResults(now);
-  engine.advanceSeconds(config.tournament.resultsDisplaySeconds, now);
-
-  const groupBLanes = engine.getSnapshot().lanes;
-  for (let i = 0; i < 5; i += 1) {
-    const tid = groupBLanes[i].tribeId;
-    engine.handleEvent(
-      createCommentEvent({ source: 'test', viewer: { userId: `b${i}`, nickname: `B${i}` }, comment: String(tid) }),
-      now
-    );
-    engine.handleEvent(
-      createGiftEvent({ source: 'test', viewer: { userId: `b${i}`, nickname: `B${i}` }, giftId: '1', diamondCount: 50 - i * 5 }),
-      now
-    );
+  // Finish all 4 groups of Stage 1 to reach Stage 2 (Semifinals)
+  for (let g = 0; g < 4; g += 1) {
+    const lanes = engine.getSnapshot().lanes;
+    if (g > 0) {
+      for (let i = 0; i < 2; i += 1) {
+        const tid = lanes[i].tribeId;
+        engine.handleEvent(
+          createCommentEvent({ source: 'test', viewer: { userId: `g${g}_${i}`, nickname: `G${g}_${i}` }, comment: String(tid) }),
+          now
+        );
+        engine.handleEvent(
+          createGiftEvent({ source: 'test', viewer: { userId: `g${g}_${i}`, nickname: `G${g}_${i}` }, giftId: '1', diamondCount: 50 - i * 5 }),
+          now
+        );
+      }
+    }
+    engine.skipToResults(now);
+    engine.advanceSeconds(config.tournament.resultsDisplaySeconds, now);
   }
-  engine.skipToResults(now);
-  engine.advanceSeconds(config.tournament.resultsDisplaySeconds, now);
 
-  // Now in Stage 2: eliminated viewer's gift is ignored until they pick a qualified tribe
+  // Now in Stage 2 (Semifinals): eliminated viewer's gift is ignored until they pick a qualified tribe
+  assert.equal(engine.phase, 'active');
+  assert.equal(engine.getSnapshot().lanes.length, 4);
   assert.equal(engine.eliminatedIds.has(eliminatedTribe), true);
   const ignored = engine.handleEvent(
     createGiftEvent({ source: 'test', viewer: { userId: 'elimV', nickname: 'نايف' }, giftId: '1', diamondCount: 10 }),
@@ -137,7 +141,7 @@ test('Stage 7: tie in the Final triggers 1-minute tie-breaker before crowning Ch
   engine.startTournament(now);
   engine.advanceSeconds(config.tournament.drawDurationSeconds, now);
 
-  // Play quickly through Group A, Group B, Stage 2, Semi-Final
+  // Play quickly through Stage 1 (4 groups) and Stage 2 (2 semifinals)
   while (!engine.isFinalStage()) {
     if (engine.phase === 'active') {
       engine.getSnapshot().lanes.forEach((l, idx) => {
@@ -156,20 +160,28 @@ test('Stage 7: tie in the Final triggers 1-minute tie-breaker before crowning Ch
     }
   }
 
-  // Final suspense -> Final active
+  // Final suspense -> Final active (4 finalists)
   assert.equal(engine.phase, 'final_suspense');
   engine.advanceSeconds(config.tournament.finalSuspenseSeconds, now);
   assert.equal(engine.phase, 'active');
 
-  const [f1, f2] = engine.getSnapshot().lanes;
-  // Tie both finalists at 100 points
-  [f1, f2].forEach((f) => {
+  const finalists = engine.getSnapshot().lanes;
+  assert.equal(finalists.length, 4);
+  const [f1, f2, f3, f4] = finalists;
+
+  // Tie top 2 finalists at 100 points; f3 and f4 lower
+  [
+    [f1, 100],
+    [f2, 100],
+    [f3, 30],
+    [f4, 10],
+  ].forEach(([f, pts]) => {
     engine.handleEvent(
       createCommentEvent({ source: 'test', viewer: { userId: `fin_${f.tribeId}`, nickname: `Fin${f.tribeId}` }, comment: String(f.number) }),
       now
     );
     engine.handleEvent(
-      createGiftEvent({ source: 'test', viewer: { userId: `fin_${f.tribeId}`, nickname: `Fin${f.tribeId}` }, giftId: '1', diamondCount: 100 }),
+      createGiftEvent({ source: 'test', viewer: { userId: `fin_${f.tribeId}`, nickname: `Fin${f.tribeId}` }, giftId: '1', diamondCount: pts }),
       now
     );
   });
@@ -177,6 +189,7 @@ test('Stage 7: tie in the Final triggers 1-minute tie-breaker before crowning Ch
   engine.advanceSeconds(config.tournament.finalDurationSeconds, now);
   assert.equal(engine.phase, 'active');
   assert.equal(engine.getSnapshot().isTieBreaker, true);
+  assert.equal(engine.getSnapshot().lanes.length, 2);
   assert.equal(engine.getSnapshot().remainingSeconds, 60);
 
   // Break tie in Final tie-breaker
@@ -188,6 +201,7 @@ test('Stage 7: tie in the Final triggers 1-minute tie-breaker before crowning Ch
 
   assert.equal(engine.phase, 'champion');
   assert.equal(engine.championData.tribe.tribeId, f1.tribeId);
+  assert.equal(engine.getSnapshot().remainingTribesCount, 1);
 });
 
 test('Stage 7: host manual pause stays paused even if TikTok reconnects', async () => {
