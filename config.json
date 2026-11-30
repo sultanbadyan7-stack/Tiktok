@@ -11,6 +11,23 @@
   "points": {
     "largeGiftThreshold": 100
   },
+  "characterPoses": {
+    "run": {
+      "anchorX": 0.905,
+      "anchorY": 0.032,
+      "flagAngle": 12
+    },
+    "jump": {
+      "anchorX": 0.9,
+      "anchorY": 0.042,
+      "flagAngle": 8
+    },
+    "celebrate": {
+      "anchorX": 0.805,
+      "anchorY": 0.032,
+      "flagAngle": 0
+    }
+  },
   "tournament": {
     "roundDurationSeconds": 300,
     "doublePointsLastSeconds": 60,

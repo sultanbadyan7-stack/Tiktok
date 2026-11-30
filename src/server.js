@@ -202,6 +202,15 @@ export function createAppServer({ config: customConfig, isDemo = false, createTi
       return;
     }
 
+    if (pathname === '/game/config.json') {
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
+      res.end(JSON.stringify({ characterPoses: config.characterPoses }));
+      return;
+    }
+
     if (pathname === '/game' || pathname === '/game/') {
       serveStaticFile(res, path.join(gameDir, 'index.html'));
       return;

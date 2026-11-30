@@ -206,4 +206,9 @@ test('loadConfig loads defaults from config.json without exposing secrets', () =
   assert.equal(cfg.host, '127.0.0.1');
   assert.equal(cfg.port, 3000);
   assert.equal(cfg.points.largeGiftThreshold, 100);
+  assert.equal(typeof cfg.characterPoses.run.anchorX, 'number');
+  assert.equal(typeof cfg.characterPoses.run.anchorY, 'number');
+  assert.equal(typeof cfg.characterPoses.run.flagAngle, 'number');
+  assert.equal(typeof cfg.characterPoses.jump.anchorX, 'number');
+  assert.equal(typeof cfg.characterPoses.celebrate.anchorX, 'number');
 });

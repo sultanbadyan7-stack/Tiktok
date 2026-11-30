@@ -4,6 +4,10 @@ const params = new URLSearchParams(window.location.search);
 if (params.get('transparent') === '1') {
   document.body.classList.add('is-transparent');
 }
+const isDebug = params.get('debug') === '1';
+if (isDebug) {
+  document.body.classList.add('is-debug');
+}
 
 const stageCanvas = document.getElementById('stage-canvas');
 const bgImageLayer = document.getElementById('bg-image-layer');
@@ -39,6 +43,45 @@ function fitStage() {
 }
 window.addEventListener('resize', fitStage);
 fitStage();
+
+// Per-pose pole-top anchor & flag angle config (loaded from /game/config.json)
+const DEFAULT_CHARACTER_POSES = {
+  run: { anchorX: 0.905, anchorY: 0.032, flagAngle: 12 },
+  jump: { anchorX: 0.9, anchorY: 0.042, flagAngle: 8 },
+  celebrate: { anchorX: 0.805, anchorY: 0.032, flagAngle: 0 },
+};
+let characterPoses = structuredClone(DEFAULT_CHARACTER_POSES);
+
+function mergePoseConfig(rawPose, fallbackPose) {
+  const src = rawPose && typeof rawPose === 'object' ? rawPose : {};
+  const clampFrac = (v, d) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : d;
+  };
+  const ang = Number(src.flagAngle);
+  return {
+    anchorX: clampFrac(src.anchorX, fallbackPose.anchorX),
+    anchorY: clampFrac(src.anchorY, fallbackPose.anchorY),
+    flagAngle: Number.isFinite(ang) ? ang : fallbackPose.flagAngle,
+  };
+}
+
+async function loadGameVisualConfig() {
+  try {
+    const res = await fetch('/game/config.json');
+    if (res.ok) {
+      const data = await res.json();
+      const poses = data?.characterPoses || {};
+      characterPoses = {
+        run: mergePoseConfig(poses.run, DEFAULT_CHARACTER_POSES.run),
+        jump: mergePoseConfig(poses.jump, DEFAULT_CHARACTER_POSES.jump),
+        celebrate: mergePoseConfig(poses.celebrate, DEFAULT_CHARACTER_POSES.celebrate),
+      };
+    }
+  } catch {
+    // Fall back gracefully to DEFAULT_CHARACTER_POSES
+  }
+}
 
 // Asset availability map (fetched once so missing files never throw or log 404s)
 let availableAssets = { images: {}, sounds: {}, fonts: [] };
@@ -227,7 +270,7 @@ function createAvatarEl(viewer, className) {
   return div;
 }
 
-// Faceless Arab character placeholder SVG (thobe + ghutra + agal)
+// Faceless Arab character placeholder SVG (thobe + ghutra + agal, bare pole with gold ball on top)
 function createCharacterSvgPlaceholder() {
   const svgNS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(svgNS, 'svg');
@@ -248,11 +291,146 @@ function createCharacterSvgPlaceholder() {
     <path d="M27 18 L53 18 L55 25 L25 25 Z" fill="#b91c1c" opacity="0.82" />
     <!-- Black Agal -->
     <rect x="26" y="13" width="28" height="5" rx="2.5" fill="#111111" stroke="#333333" stroke-width="0.8" />
-    <!-- Arm holding flag pole -->
-    <path d="M26 48 L12 42" stroke="#f9f5eb" stroke-width="6" stroke-linecap="round" />
-    <line x1="12" y1="12" x2="12" y2="54" stroke="#f0c954" stroke-width="3" stroke-linecap="round" />
+    <!-- Arm holding bare pole with gold ball on top -->
+    <path d="M52 48 L63 40" stroke="#f9f5eb" stroke-width="6" stroke-linecap="round" />
+    <line x1="60" y1="54" x2="72" y2="4" stroke="#b45309" stroke-width="3" stroke-linecap="round" />
+    <circle cx="72" cy="4" r="3.8" fill="#ffe27a" stroke="#b45309" stroke-width="1" />
   `;
   return svg;
+}
+
+const POSE_ASSET_KEYS = {
+  run: 'characterRun',
+  jump: 'characterJump',
+  celebrate: 'characterCelebrate',
+};
+
+const POSE_ASSET_URLS = {
+  run: '/assets/character-run.png',
+  jump: '/assets/character-jump.png',
+  celebrate: '/assets/character-celebrate.png',
+};
+
+const activeLanePoseControllers = new Set();
+let activeChampionPoseController = null;
+let debugPreviewPoseController = null;
+
+function fitPoseFrameToAspect(frameEl, boxW, boxH, natW, natH) {
+  if (!natW || !natH) return;
+  const scale = Math.min(boxW / natW, boxH / natH);
+  frameEl.style.width = `${(natW * scale).toFixed(2)}px`;
+  frameEl.style.height = `${(natH * scale).toFixed(2)}px`;
+}
+
+function createAnchoredCharacterVisual({
+  tribeName,
+  initialPose = 'run',
+  boxW = 66,
+  boxH = 82,
+  showDebugTag = false,
+  flagClass = '',
+}) {
+  const frameEl = document.createElement('div');
+  frameEl.className = 'character-pose-frame';
+
+  let charImg = null;
+  const assetKey = POSE_ASSET_KEYS[initialPose] || 'characterRun';
+  if (availableAssets.images?.[assetKey]) {
+    charImg = document.createElement('img');
+    charImg.className = 'character-img';
+    charImg.alt = tribeName || '';
+    charImg.addEventListener('load', () => {
+      fitPoseFrameToAspect(frameEl, boxW, boxH, charImg.naturalWidth, charImg.naturalHeight);
+    });
+    charImg.src = POSE_ASSET_URLS[initialPose] || POSE_ASSET_URLS.run;
+    if (charImg.complete && charImg.naturalWidth > 0) {
+      fitPoseFrameToAspect(frameEl, boxW, boxH, charImg.naturalWidth, charImg.naturalHeight);
+    }
+    frameEl.appendChild(charImg);
+  } else {
+    fitPoseFrameToAspect(frameEl, boxW, boxH, 80, 100);
+    frameEl.appendChild(createCharacterSvgPlaceholder());
+  }
+
+  const pivotEl = document.createElement('div');
+  pivotEl.className = 'flag-anchor-pivot';
+
+  const flagEl = document.createElement('div');
+  flagEl.className = flagClass ? `tribe-flag-attached ${flagClass}` : 'tribe-flag-attached';
+  if (availableAssets.images?.flagRed) {
+    flagEl.style.backgroundImage = 'url("/assets/flag-red.png")';
+    flagEl.classList.add('has-asset');
+  }
+
+  const flagText = document.createElement('span');
+  flagText.className = 'tribe-flag-text';
+  flagText.textContent = tribeName || '';
+  flagEl.appendChild(flagText);
+  pivotEl.appendChild(flagEl);
+  frameEl.appendChild(pivotEl);
+
+  let debugMarkerEl = null;
+  let debugTagEl = null;
+  if (isDebug) {
+    debugMarkerEl = document.createElement('div');
+    debugMarkerEl.className = 'debug-anchor-marker';
+
+    const dot = document.createElement('div');
+    dot.className = 'debug-anchor-dot';
+    debugMarkerEl.appendChild(dot);
+
+    if (showDebugTag) {
+      debugTagEl = document.createElement('div');
+      debugTagEl.className = 'debug-anchor-tag';
+      debugMarkerEl.appendChild(debugTagEl);
+    }
+
+    frameEl.appendChild(debugMarkerEl);
+  }
+
+  const ctrl = {
+    frameEl,
+    charImg,
+    pivotEl,
+    debugMarkerEl,
+    debugTagEl,
+    currentPose: initialPose,
+    applyPose(poseName) {
+      const resolvedPose = characterPoses[poseName] ? poseName : 'run';
+      ctrl.currentPose = resolvedPose;
+      const cfg = characterPoses[resolvedPose] || DEFAULT_CHARACTER_POSES.run;
+
+      pivotEl.style.setProperty('--anchor-x', String(cfg.anchorX));
+      pivotEl.style.setProperty('--anchor-y', String(cfg.anchorY));
+      pivotEl.style.setProperty('--flag-angle', `${cfg.flagAngle}deg`);
+
+      if (charImg) {
+        const poseAssetKey = POSE_ASSET_KEYS[resolvedPose] || 'characterRun';
+        const targetUrl = availableAssets.images?.[poseAssetKey]
+          ? POSE_ASSET_URLS[resolvedPose]
+          : availableAssets.images?.characterRun
+            ? POSE_ASSET_URLS.run
+            : '';
+        if (targetUrl && charImg.getAttribute('src') !== targetUrl) {
+          charImg.src = targetUrl;
+          if (charImg.complete && charImg.naturalWidth > 0) {
+            fitPoseFrameToAspect(frameEl, boxW, boxH, charImg.naturalWidth, charImg.naturalHeight);
+          }
+        }
+      }
+
+      if (debugMarkerEl) {
+        debugMarkerEl.style.setProperty('--anchor-x', String(cfg.anchorX));
+        debugMarkerEl.style.setProperty('--anchor-y', String(cfg.anchorY));
+      }
+      if (debugTagEl) {
+        debugTagEl.textContent = `${resolvedPose} (${cfg.anchorX.toFixed(3)}, ${cfg.anchorY.toFixed(3)}) ${cfg.flagAngle}°`;
+      }
+    },
+  };
+
+  ctrl.applyPose(initialPose);
+  return ctrl;
 }
 
 // Persistent lane DOM registry keyed by tribeId to avoid layout thrashing
@@ -308,31 +486,20 @@ function buildLaneElement(laneData) {
   const runnerBody = document.createElement('div');
   runnerBody.className = 'runner-body';
 
-  const flag = document.createElement('div');
-  flag.className = 'tribe-flag';
-  if (availableAssets.images?.flagRed) {
-    flag.style.backgroundImage = 'url("/assets/flag-red.png")';
-    flag.classList.add('has-asset');
-  }
-  const flagText = document.createElement('span');
-  flagText.className = 'tribe-flag-text';
-  flagText.textContent = laneData.officialName;
-  flag.appendChild(flagText);
-
   const charVis = document.createElement('div');
   charVis.className = 'character-visual';
-  let charImg = null;
-  if (availableAssets.images?.characterRun) {
-    charImg = document.createElement('img');
-    charImg.className = 'character-img';
-    charImg.src = availableAssets.images.characterRun;
-    charImg.alt = laneData.officialName;
-    charVis.appendChild(charImg);
-  } else {
-    charVis.appendChild(createCharacterSvgPlaceholder());
-  }
 
-  runnerBody.append(charVis, flag);
+  const poseCtrl = createAnchoredCharacterVisual({
+    tribeName: laneData.officialName,
+    initialPose: 'run',
+    boxW: 66,
+    boxH: 82,
+    showDebugTag: laneData.rank === 1,
+  });
+  activeLanePoseControllers.add(poseCtrl);
+  charVis.appendChild(poseCtrl.frameEl);
+
+  runnerBody.append(charVis);
   runner.append(popups, runnerBody);
   corridor.appendChild(runner);
   row.append(info, corridor);
@@ -344,7 +511,7 @@ function buildLaneElement(laneData) {
     corridor,
     runner,
     popups,
-    charImg,
+    poseCtrl,
     jumpTimer: null,
     jumpToggle: false,
     rankIndex: 0,
@@ -375,6 +542,7 @@ function renderLanes(lanes) {
     activeLanesSignature = sig;
     lanesContainer.replaceChildren();
     laneStateMap.clear();
+    activeLanePoseControllers.clear();
     for (const lane of lanes) {
       const els = buildLaneElement(lane);
       laneStateMap.set(lane.tribeId, els);
@@ -423,16 +591,12 @@ function triggerGiftVisual(gift) {
     els.runner.classList.add('is-large-gift');
   }
 
-  if (els.charImg && availableAssets.images?.characterJump) {
-    els.charImg.src = availableAssets.images.characterJump;
-  }
+  els.poseCtrl.applyPose('jump');
 
   clearTimeout(els.jumpTimer);
   els.jumpTimer = setTimeout(() => {
     els.runner.classList.remove('is-jumping-a', 'is-jumping-b', 'is-large-gift');
-    if (els.charImg && availableAssets.images?.characterRun) {
-      els.charImg.src = availableAssets.images.characterRun;
-    }
+    els.poseCtrl.applyPose('run');
   }, 550);
 
   // Floating popup with +points, viewer name & picture
@@ -488,6 +652,7 @@ function renderOverlay(snapshot) {
     if (lastOverlayKey !== 'active') {
       lastOverlayKey = 'active';
       overlayRefs = {};
+      activeChampionPoseController = null;
       phaseOverlayEl.classList.remove('visible');
       phaseOverlayEl.replaceChildren();
     }
@@ -763,39 +928,27 @@ function renderOverlay(snapshot) {
     title.className = 'overlay-title';
     title.textContent = STRINGS_AR.game.championTitle;
 
-    if (availableAssets.images?.characterCelebrate) {
-      const celebImg = document.createElement('img');
-      celebImg.className = 'champion-celebrate-visual';
-      celebImg.src = '/assets/character-celebrate.png';
-      celebImg.alt = c.tribe.officialName;
-      frame.appendChild(celebImg);
-    }
+    const celebWrap = document.createElement('div');
+    celebWrap.className = 'champion-celebrate-wrap';
+    activeChampionPoseController = createAnchoredCharacterVisual({
+      tribeName: c.tribe.officialName,
+      initialPose: 'celebrate',
+      boxW: 150,
+      boxH: 150,
+      showDebugTag: true,
+      flagClass: 'is-celebrate',
+    });
+    celebWrap.appendChild(activeChampionPoseController.frameEl);
 
     const name = document.createElement('div');
     name.className = 'champion-name';
     name.textContent = c.tribe.officialName;
 
-    const flag = document.createElement('div');
-    flag.className = 'tribe-flag';
-    if (availableAssets.images?.flagRed) {
-      flag.style.backgroundImage = 'url("/assets/flag-red.png")';
-      flag.classList.add('has-asset');
-    }
-    flag.style.margin = '0';
-    flag.style.width = '220px';
-    flag.style.height = '96px';
-    const ft = document.createElement('span');
-    ft.className = 'tribe-flag-text';
-    ft.style.fontSize = '34px';
-    ft.style.maxWidth = '200px';
-    ft.textContent = c.tribe.officialName;
-    flag.appendChild(ft);
-
     const pts = document.createElement('div');
     pts.className = 'overlay-subtitle';
     pts.textContent = `${c.tribe.points.toLocaleString('en-US')} ${STRINGS_AR.currencyUnit}`;
 
-    frame.append(title, name, flag, pts);
+    frame.append(title, celebWrap, name, pts);
 
     const supHeader = document.createElement('div');
     supHeader.className = 'overlay-subtitle';
@@ -925,5 +1078,145 @@ function connectWebSocket() {
   });
 }
 
-await loadAssetAvailability();
+function refreshVisibleAnchors() {
+  for (const ctrl of activeLanePoseControllers) {
+    ctrl.applyPose(ctrl.currentPose);
+  }
+  if (activeChampionPoseController) {
+    activeChampionPoseController.applyPose(activeChampionPoseController.currentPose);
+  }
+  if (debugPreviewPoseController) {
+    debugPreviewPoseController.applyPose(debugPreviewPoseController.currentPose);
+  }
+}
+
+function initDebugOverlay() {
+  if (!isDebug) return;
+
+  let selectedPose = 'run';
+  const hud = document.createElement('aside');
+  hud.className = 'debug-hud';
+
+  const header = document.createElement('div');
+  header.className = 'debug-hud-title';
+  const hTitle = document.createElement('span');
+  hTitle.textContent = 'Anchor Debug (?debug=1)';
+  header.appendChild(hTitle);
+
+  const tabs = document.createElement('div');
+  tabs.className = 'debug-pose-tabs';
+  const tabBtns = {};
+  for (const pose of ['run', 'jump', 'celebrate']) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'debug-pose-btn';
+    btn.textContent = pose;
+    btn.addEventListener('click', () => {
+      selectedPose = pose;
+      syncInputs();
+      debugPreviewPoseController.applyPose(selectedPose);
+      for (const p of ['run', 'jump', 'celebrate']) {
+        tabBtns[p].classList.toggle('active', p === selectedPose);
+      }
+    });
+    tabBtns[pose] = btn;
+    tabs.appendChild(btn);
+  }
+  tabBtns.run.classList.add('active');
+
+  const previewStage = document.createElement('div');
+  previewStage.className = 'debug-preview-stage';
+  const previewWrap = document.createElement('div');
+  previewWrap.className = 'debug-preview-wrap';
+  debugPreviewPoseController = createAnchoredCharacterVisual({
+    tribeName: 'عتيبة',
+    initialPose: 'run',
+    boxW: 112,
+    boxH: 136,
+    showDebugTag: true,
+  });
+  previewWrap.appendChild(debugPreviewPoseController.frameEl);
+  previewStage.appendChild(previewWrap);
+
+  const controls = document.createElement('div');
+  controls.className = 'debug-controls-grid';
+
+  const makeSliderRow = (labelText, key, min, max, step) => {
+    const row = document.createElement('div');
+    row.className = 'debug-control-row';
+
+    const lbl = document.createElement('span');
+    lbl.textContent = labelText;
+
+    const range = document.createElement('input');
+    range.type = 'range';
+    range.min = String(min);
+    range.max = String(max);
+    range.step = String(step);
+
+    const num = document.createElement('input');
+    num.type = 'number';
+    num.min = String(min);
+    num.max = String(max);
+    num.step = String(step);
+
+    const onChange = (rawVal) => {
+      const parsed = Number(rawVal);
+      if (!Number.isFinite(parsed)) return;
+      characterPoses[selectedPose][key] = key === 'flagAngle'
+        ? Math.round(parsed)
+        : Math.min(1, Math.max(0, Number(parsed.toFixed(3))));
+      syncInputs();
+      refreshVisibleAnchors();
+    };
+
+    range.addEventListener('input', () => onChange(range.value));
+    num.addEventListener('input', () => onChange(num.value));
+
+    row.append(lbl, range, num);
+    controls.appendChild(row);
+    return { range, num };
+  };
+
+  const xInputs = makeSliderRow('anchorX', 'anchorX', 0, 1, 0.005);
+  const yInputs = makeSliderRow('anchorY', 'anchorY', 0, 1, 0.005);
+  const angleInputs = makeSliderRow('flagAngle', 'flagAngle', -180, 180, 1);
+
+  const jsonBox = document.createElement('pre');
+  jsonBox.className = 'debug-json-box';
+
+  const copyBtn = document.createElement('button');
+  copyBtn.type = 'button';
+  copyBtn.className = 'debug-copy-btn';
+  copyBtn.textContent = 'Copy characterPoses JSON';
+  copyBtn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(jsonBox.textContent);
+      copyBtn.textContent = 'Copied!';
+      setTimeout(() => {
+        copyBtn.textContent = 'Copy characterPoses JSON';
+      }, 1400);
+    } catch {
+      copyBtn.textContent = 'Select & copy JSON above';
+    }
+  });
+
+  function syncInputs() {
+    const p = characterPoses[selectedPose];
+    xInputs.range.value = String(p.anchorX);
+    xInputs.num.value = String(p.anchorX);
+    yInputs.range.value = String(p.anchorY);
+    yInputs.num.value = String(p.anchorY);
+    angleInputs.range.value = String(p.flagAngle);
+    angleInputs.num.value = String(p.flagAngle);
+    jsonBox.textContent = JSON.stringify({ characterPoses }, null, 2);
+  }
+
+  syncInputs();
+  hud.append(header, tabs, previewStage, controls, jsonBox, copyBtn);
+  stageCanvas.appendChild(hud);
+}
+
+await Promise.all([loadGameVisualConfig(), loadAssetAvailability()]);
+initDebugOverlay();
 connectWebSocket();

@@ -449,7 +449,97 @@ body.is-transparent .race-stage {
   }
 }
 
-/* Red Flag carried by the character, with tribe name rendered by game */
+.character-visual {
+  width: 66px;
+  height: 82px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.character-pose-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  direction: ltr;
+  flex-shrink: 0;
+}
+
+body.is-debug .character-pose-frame {
+  outline: 1.5px dashed rgba(0, 245, 212, 0.9);
+  background: rgba(0, 245, 212, 0.06);
+}
+
+.character-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* Flag pivot placed exactly at pole-top anchor (x, y as fractions of image) */
+.flag-anchor-pivot {
+  position: absolute;
+  left: calc(var(--anchor-x, 0.9) * 100%);
+  top: calc(var(--anchor-y, 0.04) * 100%);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 4;
+  transform-origin: 0 0;
+  transform: rotate(var(--flag-angle, 0deg));
+}
+
+/* Red Flag rendered in code, attached at pole-top anchor with gentle wave */
+.tribe-flag-attached {
+  position: absolute;
+  left: -2px;
+  top: -5px;
+  width: var(--flag-w, 84px);
+  height: var(--flag-h, 42px);
+  background: linear-gradient(135deg, var(--crimson-flag) 0%, var(--crimson-flag-dark) 100%);
+  border: 1.5px solid var(--gold-bright);
+  border-radius: 3px 10px 10px 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  transform-origin: 4% 16%;
+  animation: flag-wave 1.9s ease-in-out infinite alternate;
+}
+
+.tribe-flag-attached.has-asset {
+  left: -10px;
+  top: -6px;
+  background-color: transparent;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  border: none;
+  box-shadow: none;
+  transform-origin: 14% 14%;
+}
+
+.tribe-flag-attached.is-celebrate {
+  --flag-w: 118px;
+  --flag-h: 60px;
+}
+
+@keyframes flag-wave {
+  0% {
+    transform: perspective(240px) rotateY(0deg) skewY(-1deg) scaleX(1);
+  }
+  50% {
+    transform: perspective(240px) rotateY(12deg) skewY(2.4deg) scaleX(0.95);
+  }
+  100% {
+    transform: perspective(240px) rotateY(-8deg) skewY(-2deg) scaleX(1.02);
+  }
+}
+
+/* Standalone badge flag (used on faceoff cards) */
 .tribe-flag {
   position: relative;
   width: 96px;
@@ -462,41 +552,33 @@ body.is-transparent .race-stage {
   justify-content: center;
   padding: 2px 6px;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
-  margin-left: -10px;
-  margin-top: -26px;
 }
 
 .tribe-flag.has-asset {
   background-color: transparent;
   background-size: 100% 100%;
+  background-repeat: no-repeat;
   border: none;
   box-shadow: none;
 }
 
 .tribe-flag-text {
-  font-size: 17px;
+  direction: rtl;
+  unicode-bidi: plaintext;
+  font-size: 15px;
   font-weight: 800;
   color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 84px;
+  max-width: 72px;
+  text-align: center;
 }
 
-.character-visual {
-  width: 66px;
-  height: 82px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.character-img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+.tribe-flag-attached.is-celebrate .tribe-flag-text {
+  font-size: 20px;
+  max-width: 96px;
 }
 
 /* Floating Gift Popup over runner */
@@ -881,10 +963,21 @@ body.is-transparent .race-stage {
   background-position: center;
 }
 
-.champion-celebrate-visual {
+.champion-celebrate-wrap {
   width: 150px;
   height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.champion-celebrate-visual {
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+  display: block;
 }
 
 .champion-name {
@@ -945,3 +1038,190 @@ body.is-transparent .race-stage {
 .paused-badge.visible {
   display: block;
 }
+
+/* Debug anchor overlay (?debug=1 only) */
+.debug-anchor-marker {
+  display: none;
+  position: absolute;
+  left: calc(var(--anchor-x, 0.9) * 100%);
+  top: calc(var(--anchor-y, 0.04) * 100%);
+  width: 0;
+  height: 0;
+  z-index: 25;
+  pointer-events: none;
+}
+
+body.is-debug .debug-anchor-marker {
+  display: block;
+}
+
+.debug-anchor-marker::before,
+.debug-anchor-marker::after {
+  content: '';
+  position: absolute;
+  background: #00f5d4;
+  box-shadow: 0 0 3px #000;
+}
+
+.debug-anchor-marker::before {
+  left: -10px;
+  top: -1px;
+  width: 20px;
+  height: 2px;
+}
+
+.debug-anchor-marker::after {
+  left: -1px;
+  top: -10px;
+  width: 2px;
+  height: 20px;
+}
+
+.debug-anchor-dot {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff006e;
+  border: 1.5px solid #00f5d4;
+}
+
+.debug-anchor-tag {
+  position: absolute;
+  left: 8px;
+  top: -18px;
+  background: rgba(0, 0, 0, 0.86);
+  color: #00f5d4;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.2;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 245, 212, 0.6);
+  white-space: nowrap;
+}
+
+.debug-hud {
+  position: absolute;
+  top: 230px;
+  left: 34px;
+  width: 340px;
+  z-index: 60;
+  direction: ltr;
+  text-align: left;
+  background: rgba(8, 12, 18, 0.92);
+  border: 2px solid #00f5d4;
+  border-radius: 14px;
+  padding: 12px 14px;
+  color: #e2f8f5;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
+}
+
+.debug-hud-title {
+  font-weight: 700;
+  color: #00f5d4;
+  font-size: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.debug-pose-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.debug-pose-btn {
+  flex: 1;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 245, 212, 0.45);
+  background: rgba(0, 245, 212, 0.08);
+  color: #e2f8f5;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.debug-pose-btn.active {
+  background: #00f5d4;
+  color: #061318;
+  font-weight: 700;
+}
+
+.debug-preview-stage {
+  height: 156px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  overflow: visible;
+}
+
+.debug-preview-wrap {
+  width: 112px;
+  height: 136px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.debug-controls-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.debug-control-row {
+  display: grid;
+  grid-template-columns: 74px 1fr 64px;
+  align-items: center;
+  gap: 6px;
+}
+
+.debug-control-row input[type='number'] {
+  width: 100%;
+  background: #0c1722;
+  color: #fff;
+  border: 1px solid rgba(0, 245, 212, 0.4);
+  border-radius: 6px;
+  padding: 3px 5px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.debug-json-box {
+  background: #050a10;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #bde8e2;
+  max-height: 145px;
+  overflow: auto;
+}
+
+.debug-copy-btn {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #00f5d4;
+  background: rgba(0, 245, 212, 0.16);
+  color: #00f5d4;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+

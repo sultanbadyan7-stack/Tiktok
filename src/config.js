@@ -19,6 +19,11 @@ export const DEFAULT_CONFIG = {
   points: {
     largeGiftThreshold: 100,
   },
+  characterPoses: {
+    run: { anchorX: 0.905, anchorY: 0.032, flagAngle: 12 },
+    jump: { anchorX: 0.9, anchorY: 0.042, flagAngle: 8 },
+    celebrate: { anchorX: 0.805, anchorY: 0.032, flagAngle: 0 },
+  },
   tournament: {
     roundDurationSeconds: 300,
     doublePointsLastSeconds: 60,
@@ -36,6 +41,21 @@ export const DEFAULT_CONFIG = {
     stateBackupFile: 'data/state.backup.json',
   },
 };
+
+function sanitizePoseConfig(rawPose, fallbackPose) {
+  const src = rawPose && typeof rawPose === 'object' ? rawPose : {};
+  const clampFraction = (val, def) => {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return def;
+    return Math.min(1, Math.max(0, num));
+  };
+  const numAngle = Number(src.flagAngle);
+  return {
+    anchorX: clampFraction(src.anchorX, fallbackPose.anchorX),
+    anchorY: clampFraction(src.anchorY, fallbackPose.anchorY),
+    flagAngle: Number.isFinite(numAngle) ? numAngle : fallbackPose.flagAngle,
+  };
+}
 
 export function resolveProjectPath(relativeOrAbsPath, rootDir = PROJECT_ROOT) {
   if (path.isAbsolute(relativeOrAbsPath)) {
@@ -55,6 +75,13 @@ export function loadConfig(configPath = path.join(PROJECT_ROOT, 'config.json')) 
     }
   }
 
+  const rawPoses = raw.characterPoses && typeof raw.characterPoses === 'object' ? raw.characterPoses : {};
+  const characterPoses = {
+    run: sanitizePoseConfig(rawPoses.run, DEFAULT_CONFIG.characterPoses.run),
+    jump: sanitizePoseConfig(rawPoses.jump, DEFAULT_CONFIG.characterPoses.jump),
+    celebrate: sanitizePoseConfig(rawPoses.celebrate, DEFAULT_CONFIG.characterPoses.celebrate),
+  };
+
   const merged = {
     host: process.env.APP_HOST || raw.host || DEFAULT_CONFIG.host,
     port: Number(process.env.APP_PORT || raw.port || process.env.PORT || DEFAULT_CONFIG.port),
@@ -69,6 +96,7 @@ export function loadConfig(configPath = path.join(PROJECT_ROOT, 'config.json')) 
       ...DEFAULT_CONFIG.points,
       ...(raw.points || {}),
     },
+    characterPoses,
     tournament: {
       ...DEFAULT_CONFIG.tournament,
       ...(raw.tournament || {}),
