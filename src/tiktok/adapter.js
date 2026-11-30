@@ -63,7 +63,7 @@ export class TikTokAdapter extends EventEmitter {
     this.minDelayMs = Number(config?.tiktok?.reconnectMinDelayMs || 2000);
     this.maxDelayMs = Number(config?.tiktok?.reconnectMaxDelayMs || 30000);
     this.debugRawGifts = Boolean(config?.tiktok?.debugRawGifts);
-    this.enableExtendedGiftInfo = config?.tiktok?.enableExtendedGiftInfo !== false;
+    this.enableExtendedGiftInfo = Boolean(config?.tiktok?.enableExtendedGiftInfo);
 
     this._currentDelayMs = this.minDelayMs;
     this._reconnectTimer = null;
@@ -257,7 +257,10 @@ export class TikTokAdapter extends EventEmitter {
     } catch (err) {
       if (this._stopped || this._connection !== conn) return;
       const msg = formatTikTokError(err);
-      if (useExtendedGifts && /gift/i.test(msg)) {
+      if (
+        useExtendedGifts &&
+        /gift|fetchWebcastSignature|SignatureMissingTokensError|Business plan/i.test(msg)
+      ) {
         this._disableExtendedGiftsFallback = true;
       }
       console.warn(`[TikTokAdapter] Connect failed (${msg}); scheduling retry...`);

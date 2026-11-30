@@ -12,7 +12,7 @@ export const DEFAULT_CONFIG = {
   broadcasterUsername: '',
   tiktok: {
     debugRawGifts: true,
-    enableExtendedGiftInfo: true,
+    enableExtendedGiftInfo: false,
     reconnectMinDelayMs: 2000,
     reconnectMaxDelayMs: 30000,
   },
