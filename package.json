@@ -8,10 +8,11 @@
     "demo": "node src/server.js --demo",
     "dev": "node src/server.js",
     "test": "node --test tests/*.test.js",
-    "build": "node --check src/server.js",
-    "lint": "node --check src/server.js && node --check public/game/game.js && node --check public/control/control.js"
+    "build": "node --check src/server.js && node --check src/tiktok/tiksync-adapter.js && node --check stage0-test.js",
+    "lint": "node --check src/server.js && node --check src/tiktok/tiksync-adapter.js && node --check stage0-test.js && node --check public/game/game.js && node --check public/control/control.js"
   },
   "dependencies": {
+    "tiksync": "^1.1.1",
     "tiktok-live-connector": "^2.5.0",
     "ws": "^8.23.1"
   }

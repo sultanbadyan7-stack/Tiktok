@@ -10,7 +10,9 @@ export const DEFAULT_CONFIG = {
   host: '127.0.0.1',
   port: 3000,
   broadcasterUsername: '',
+  connector: 'tiksync',
   tiktok: {
+    connector: 'tiksync',
     debugRawGifts: true,
     enableExtendedGiftInfo: false,
     reconnectMinDelayMs: 2000,
@@ -44,6 +46,8 @@ export function resolveProjectPath(relativeOrAbsPath, rootDir = PROJECT_ROOT) {
   return path.resolve(rootDir, relativeOrAbsPath);
 }
 
+const VALID_CONNECTORS = new Set(['tiksync', 'tiktok-live-connector']);
+
 export function loadConfig(configPath = path.join(PROJECT_ROOT, 'config.json')) {
   let raw = {};
   if (fs.existsSync(configPath)) {
@@ -55,15 +59,29 @@ export function loadConfig(configPath = path.join(PROJECT_ROOT, 'config.json')) 
     }
   }
 
+  const rawConnector = raw.connector ?? raw.tiktok?.connector ?? DEFAULT_CONFIG.connector;
+  const connector = String(rawConnector || DEFAULT_CONFIG.connector).trim();
+  if (!VALID_CONNECTORS.has(connector)) {
+    throw new Error(
+      `Invalid connector "${connector}" in config. Expected "tiksync" or "tiktok-live-connector".`
+    );
+  }
+
+  const sanitizedRawTiktok = { ...(raw.tiktok || {}) };
+  delete sanitizedRawTiktok.apiKey;
+  delete sanitizedRawTiktok.tiksyncApiKey;
+
   const merged = {
     host: process.env.APP_HOST || raw.host || DEFAULT_CONFIG.host,
     port: Number(process.env.APP_PORT || raw.port || process.env.PORT || DEFAULT_CONFIG.port),
     broadcasterUsername: String(raw.broadcasterUsername ?? DEFAULT_CONFIG.broadcasterUsername)
       .trim()
       .replace(/^@/, ''),
+    connector,
     tiktok: {
       ...DEFAULT_CONFIG.tiktok,
-      ...(raw.tiktok || {}),
+      ...sanitizedRawTiktok,
+      connector,
     },
     points: {
       ...DEFAULT_CONFIG.points,

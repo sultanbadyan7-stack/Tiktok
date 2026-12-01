@@ -217,6 +217,8 @@ test('Stage 7: host manual pause stays paused even if TikTok reconnects', async 
   cfg.host = '127.0.0.1';
   cfg.port = 0;
   cfg.broadcasterUsername = 'host_user';
+  cfg.connector = 'tiktok-live-connector';
+  cfg.tiktok.connector = 'tiktok-live-connector';
   cfg.tiktok.reconnectMinDelayMs = 40;
   cfg.paths.stateFile = path.join(tmpDir, 'state.json');
   cfg.paths.stateBackupFile = path.join(tmpDir, 'state.backup.json');

@@ -33,6 +33,8 @@ test('Stage 5 TikTok adapter handles live events, malformed events, disconnect p
   cfg.host = '127.0.0.1';
   cfg.port = 0;
   cfg.broadcasterUsername = 'test_host';
+  cfg.connector = 'tiktok-live-connector';
+  cfg.tiktok.connector = 'tiktok-live-connector';
   cfg.signApiKey = 'secret-test-key';
   cfg.tiktok.debugRawGifts = false;
   cfg.tiktok.reconnectMinDelayMs = 60;

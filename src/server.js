@@ -9,6 +9,7 @@ import { createCommentEvent, createGiftEvent } from './events.js';
 import { StatePersistence } from './state/persistence.js';
 import { TournamentEngine } from './tournament/engine.js';
 import { TikTokAdapter } from './tiktok/adapter.js';
+import { TikSyncAdapter } from './tiktok/tiksync-adapter.js';
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -152,8 +153,10 @@ export function createAppServer({ config: customConfig, isDemo = false, createTi
     lastError: '',
   };
 
+  const selectedConnector = config.connector || config.tiktok?.connector || 'tiksync';
+  const AdapterClass = selectedConnector === 'tiktok-live-connector' ? TikTokAdapter : TikSyncAdapter;
   const tiktokAdapter = !isDemo
-    ? new TikTokAdapter({ config, createConnection: createTikTokConnection })
+    ? new AdapterClass({ config, createConnection: createTikTokConnection })
     : null;
 
   if (tiktokAdapter) {
